@@ -2,6 +2,7 @@ package parser
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"log"
@@ -14,27 +15,169 @@ import (
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
+	"github.com/merlex/rental-ad-parser/internal/model"
 )
 
-type Ad struct {
-	link    string
-	title   string
-	address string
-	price   int
-	square  int
-	floor   int
-	updated string
-}
-type AdBox struct {
-	Items []Ad
+type FetcherInterface interface {
+	FetchURL(ctx context.Context, url string) (io.Reader, error)
 }
 
-func (box *AdBox) AddItem(item Ad) []Ad {
-	box.Items = append(box.Items, item)
-	return box.Items
+// AdParser описывает интерфейс для парсера объявлений
+type AdParser interface {
+	Parse(ctx context.Context, fetcher FetcherInterface, url string) ([]model.Ad, error)
 }
-func (box *AdBox) Len() int {
-	return len(box.Items)
+
+// MyHomeParser реализует AdParser для сайта myhome.ge
+type MyHomeParser struct{}
+
+func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
+	items := []model.Ad{}
+	reader, err := f.FetchURL(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := goquery.NewDocumentFromReader(reader)
+	if err != nil {
+		return nil, err
+	}
+
+	// Find the review items
+	doc.Find(".shadow-devCard").Each(func(i int, s *goquery.Selection) {
+		// For each item found, get the title
+		link, _ := s.Find(".card-container").Attr("href")
+		title := s.Find(".card-container .card-body .card-title").Text()
+		address := s.Find(".card-container .card-body .card-text .address").Text()
+		updated := s.Find(".card-container .card-body .card-text .statement-date").Text()
+		price := s.Find(".card-container .card-body .card-text .item-price-usd").Text()
+		price = strings.ReplaceAll(price, " ", "")
+		priceInt, _ := strconv.Atoi(strings.TrimSpace(price))
+
+		square := s.Find(".card-container .card-body .card-text .item-size").Text()
+		squareInt := 0
+		squareArr := strings.Fields(square)
+		if len(squareArr) > 0 {
+			squareFloat, _ := strconv.ParseFloat(squareArr[0], 32)
+			squareInt = int(squareFloat)
+		}
+
+		floor := s.Find(".card-container .card-body .card-text .options div.stairs-hover").Text()
+		floorArr := strings.Fields(floor)
+		floorInt := 0
+		if len(floorArr) > 0 {
+			floorInt, _ = strconv.Atoi(strings.TrimSpace(floorArr[1]))
+		}
+
+		if priceInt > 0 && squareInt > 0 && floorInt > 0 {
+			a := model.Ad{
+				Link:    strings.TrimSpace(link),
+				Title:   strings.TrimSpace(title),
+				Address: strings.TrimSpace(address),
+				Price:   priceInt,
+				Square:  squareInt,
+				Floor:   floorInt,
+				Updated: updated,
+			}
+			items = append(items, a)
+		}
+	})
+
+	return items, nil
+}
+
+// SsGeParser реализует AdParser для сайта ss.ge
+type SsGeParser struct{}
+
+func (p *SsGeParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
+	items := []model.Ad{}
+	reader, err := f.FetchURL(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := goquery.NewDocumentFromReader(reader)
+	if err != nil {
+		return nil, err
+	}
+
+	// Find the review items
+	doc.Find(".listing-container .top-grid-lard div > a").Each(func(i int, s *goquery.Selection) {
+		// For each item found, get the title
+		link, _ := s.Attr("href")
+		title := s.Find("div > div .listing-detailed-item-title").Text()
+
+		price := s.Find("div > div .listing-detailed-item-price").Text()
+		price = strings.ReplaceAll(price, " ", "")
+		intVar := 0
+		if len(price) > 0 {
+			f, _ := strconv.ParseFloat(price[:len(price)-1], 64)
+			intVar = int(f)
+		}
+
+		square := s.Find(".DesktopArticleLayout .latest_desc .latest_flat_km").Text()
+		squareInt := 0
+		squareArr := strings.Fields(strings.TrimSpace(square))
+		if len(squareArr) > 0 {
+			squareFloat, _ := strconv.ParseFloat(squareArr[0], 32)
+			squareInt = int(squareFloat)
+		}
+		floor := s.Find(".DesktopArticleLayout .latest_desc .latest_stair_count").Text()
+		floorInt := 0
+		floorArr := strings.Fields(strings.TrimSpace(floor))
+		if len(floorArr) > 0 {
+			floorInt, _ = strconv.Atoi(floorArr[0])
+		}
+		address := strings.TrimSpace(s.Find("div > div .listing-detailed-item-address").Text())
+		updated := strings.TrimSpace(s.Find("div > div .create-date").Text())
+
+		a := model.Ad{
+			Link:    "https://ss.ge" + strings.TrimSpace(link),
+			Title:   strings.TrimSpace(title),
+			Address: address,
+			Price:   intVar,
+			Square:  squareInt,
+			Floor:   floorInt,
+			Updated: updated,
+		}
+		items = append(items, a)
+	})
+	return items, nil
+}
+
+// AvitoParser реализует AdParser для сайта avito
+type AvitoParser struct{}
+
+func (p *AvitoParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
+	items := []model.Ad{}
+	reader, err := f.FetchURL(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := goquery.NewDocumentFromReader(reader)
+	if err != nil {
+		return nil, err
+	}
+
+	// Find the review items
+	doc.Find(".latest_articles_block.listing-section .latest_article_each").Each(func(i int, s *goquery.Selection) {
+		// For each item found, get the title
+		link, _ := s.Find(".DesktopArticleLayout .latest_desc > div > a").Attr("href")
+		title := s.Find(".DesktopArticleLayout .latest_desc > div > a .latest_title").Text()
+		price := s.Find(".DesktopArticleLayout .latest_right .price-spot.dalla .latest_price").Text()
+		price = strings.ReplaceAll(price, " ", "")
+		intVar, _ := strconv.Atoi(strings.TrimSpace(price))
+		square, _ := strconv.Atoi(strings.TrimSpace(price))
+		floor, _ := strconv.Atoi(strings.TrimSpace(price))
+		a := model.Ad{
+			Link:    strings.TrimSpace(link),
+			Title:   strings.TrimSpace(title),
+			Address: "",
+			Price:   intVar,
+			Square:  square,
+			Floor:   floor,
+			Updated: "",
+		}
+		items = append(items, a)
+	})
+	return items, nil
 }
 
 var client http.Client
@@ -81,138 +224,12 @@ func ScrapeUrl(url string) io.Reader {
 	return bytes.NewReader(html)
 }
 
-func parseUrl(url string) *goquery.Document {
-	//Request the HTML page
-	doc, err := goquery.NewDocumentFromReader(ScrapeUrl(url))
-	if err != nil {
-		log.Fatal(err)
-	}
-	return doc
-}
-
-func ParseAvitoUrl(url string) ([]Ad, error) {
-	items := []Ad{}
-	doc := parseUrl(url)
-
-	// Find the review items
-	doc.Find(".latest_articles_block.listing-section .latest_article_each").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
-		link, _ := s.Find(".DesktopArticleLayout .latest_desc > div > a").Attr("href")
-		title := s.Find(".DesktopArticleLayout .latest_desc > div > a .latest_title").Text()
-		price := s.Find(".DesktopArticleLayout .latest_right .price-spot.dalla .latest_price").Text()
-		price = strings.ReplaceAll(price, " ", "")
-		intVar, _ := strconv.Atoi(strings.TrimSpace(price))
-		square, _ := strconv.Atoi(strings.TrimSpace(price))
-		floor, _ := strconv.Atoi(strings.TrimSpace(price))
-		a := Ad{strings.TrimSpace(link), strings.TrimSpace(title), "", intVar, square, floor, ""}
-		items = append(items, a)
-	})
-	return items, nil
-}
-
-func ParseSsGeUrl(url string) ([]Ad, error) {
-	items := []Ad{}
-	doc := parseUrl(url)
-
-	// Find the review items
-	doc.Find(".latest_articles_block.listing-section .latest_article_each").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
-		link, _ := s.Find(".DesktopArticleLayout .latest_desc > div > a").Attr("href")
-		title := s.Find(".DesktopArticleLayout .latest_desc > div > a .latest_title .TiTleSpanList").Text()
-		price := s.Find(".DesktopArticleLayout .latest_right .price-spot.dalla .latest_price").Nodes[0].FirstChild.Data
-		price = strings.ReplaceAll(price, " ", "")
-		intVar, _ := strconv.Atoi(strings.TrimSpace(price))
-		square := s.Find(".DesktopArticleLayout .latest_desc .latest_flat_km").Text()
-		squareInt := 0
-		squareArr := strings.Fields(strings.TrimSpace(square))
-		if len(squareArr) > 0 {
-			squareFloat, _ := strconv.ParseFloat(squareArr[0], 32)
-			squareInt = int(squareFloat)
-		}
-		floor := s.Find(".DesktopArticleLayout .latest_desc .latest_stair_count").Text()
-		floorInt := 0
-		floorArr := strings.Fields(strings.TrimSpace(floor))
-		if len(floorArr) > 0 {
-			floorInt, _ = strconv.Atoi(floorArr[0])
-		}
-		address := strings.TrimSpace(s.Find(".DesktopArticleLayout .latest_desc .StreeTaddressList").Text())
-		updated := strings.TrimSpace(s.Find(".DesktopArticleLayout .latest_desc .listing_bottom_info .add_time").Text())
-
-		a := Ad{
-			"https://ss.ge" + strings.TrimSpace(link),
-			strings.TrimSpace(title),
-			address,
-			intVar,
-			squareInt,
-			floorInt,
-			updated,
-		}
-		items = append(items, a)
-	})
-	return items, nil
-}
-
-func ParseMyhomeGeUrl(url string) ([]Ad, error) {
-	items := []Ad{}
-	doc := parseUrl(url)
-	// Find the review items
-
-	doc.Find(".statement-row-search .statement-card").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
-		link, _ := s.Find(".card-container").Attr("href")
-		title := s.Find(".card-container .card-body .card-title").Text()
-		address := s.Find(".card-container .card-body .card-text .address").Text()
-		updated := s.Find(".card-container .card-body .card-text .statement-date").Text()
-		price := s.Find(".card-container .card-body .card-text .item-price-usd").Text()
-		price = strings.ReplaceAll(price, " ", "")
-		priceInt, _ := strconv.Atoi(strings.TrimSpace(price))
-
-		square := s.Find(".card-container .card-body .card-text .item-size").Text()
-		squareInt := 0
-		squareArr := strings.Fields(square)
-		if len(squareArr) > 0 {
-			squareFloat, _ := strconv.ParseFloat(squareArr[0], 32)
-			squareInt = int(squareFloat)
-		}
-
-		floor := s.Find(".card-container .card-body .card-text .options div.stairs-hover").Text()
-		floorArr := strings.Fields(floor)
-		floorInt := 0
-		if len(floorArr) > 0 {
-			floorInt, _ = strconv.Atoi(strings.TrimSpace(floorArr[1]))
-		}
-
-		if priceInt > 0 && squareInt > 0 && floorInt > 0 {
-			a := Ad{
-				strings.TrimSpace(link),
-				strings.TrimSpace(title),
-				strings.TrimSpace(address),
-				priceInt,
-				squareInt,
-				floorInt,
-				updated,
-			}
-			items = append(items, a)
-		}
-	})
-
-	return items, nil
-}
-
-func writeAd(a Ad, f *os.File) {
-	_, err := f.WriteString(fmt.Sprintf("\"%s\",\"%d\",\"%d\",\"%d\",\"%s\",\"%s\",\"%s\"\n", a.title, a.square, a.price, a.floor, a.address, a.updated, a.link))
-	if err != nil {
-		log.Fatal(err)
-	}
-	err = f.Sync()
-	if err != nil {
-		log.Fatal(err)
-	}
-}
-
 func PrepareParse(urls []string) {
 	var wg sync.WaitGroup
-	ch := make(chan Ad, 10)
+	ch := make(chan model.Ad, 10)
+
+	myHomeParser := &MyHomeParser{}
+	ssGeParser := &SsGeParser{}
 
 	if len(urls) > 0 {
 		url := urls[0]
@@ -222,7 +239,7 @@ func PrepareParse(urls []string) {
 				defer wg.Done()
 				urlWithPage := fmt.Sprintf("%s&Page=%d", url, j)
 				time.Sleep(2 * time.Second)
-				items, err := ParseMyhomeGeUrl(urlWithPage)
+				items, err := myHomeParser.Parse(context.Background(), nil, urlWithPage) // Pass context.Background() and nil for fetcher
 				if err != nil {
 					log.Fatal(err)
 					return
@@ -236,7 +253,7 @@ func PrepareParse(urls []string) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				items, err := ParseSsGeUrl(urls[1])
+				items, err := ssGeParser.Parse(context.Background(), nil, urls[1]) // Pass context.Background() and nil for fetcher
 				if err != nil {
 					log.Fatal(err)
 					return
@@ -249,9 +266,7 @@ func PrepareParse(urls []string) {
 	}
 
 	go func() {
-		// wait for all channels ready to close
 		wg.Wait()
-		// close channel
 		close(ch)
 	}()
 
@@ -275,5 +290,17 @@ func PrepareParse(urls []string) {
 		index++
 		fmt.Printf("write item %d!\n", index)
 		writeAd(item, f)
+	}
+}
+
+// writeAd временно оставляем для совместимости, позже вынесем в storage
+func writeAd(a model.Ad, f *os.File) {
+	_, err := f.WriteString(fmt.Sprintf("\"%s\",\"%d\",\"%d\",\"%d\",\"%s\",\"%s\",\"%s\"\n", a.Title, a.Square, a.Price, a.Floor, a.Address, a.Updated, a.Link))
+	if err != nil {
+		log.Fatal(err)
+	}
+	err = f.Sync()
+	if err != nil {
+		log.Fatal(err)
 	}
 }

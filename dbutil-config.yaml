@@ -1,0 +1,19 @@
+# Конфигурационный файл для тестирования dbutil
+
+urls:
+  - "https://example.com/test"
+pages: 1
+output_file: ""
+request_timeout: 30
+user_agent: "Mozilla/5.0 (Test)"
+
+# Настройки базы данных для тестирования
+use_database: true
+database:
+  driver: "sqlite3"
+  host: ""
+  port: 0
+  user: ""
+  password: ""
+  database: "example_rental_ads.db"
+  sslmode: ""

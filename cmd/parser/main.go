@@ -1,30 +1,103 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"log"
+	"strconv"
+	"strings"
+	"time"
 
+	"sync"
+
+	"github.com/merlex/rental-ad-parser/internal/config"
+	"github.com/merlex/rental-ad-parser/internal/fetcher"
+	"github.com/merlex/rental-ad-parser/internal/model"
 	"github.com/merlex/rental-ad-parser/internal/parser"
+	"github.com/merlex/rental-ad-parser/internal/storage"
 )
 
+func selectParser(url string) parser.AdParser {
+	if strings.Contains(url, "myhome.ge") {
+		return &parser.MyHomeParser{}
+	}
+	if strings.Contains(url, "ss.ge") {
+		return &parser.SsGeParser{}
+	}
+	if strings.Contains(url, "avito") {
+		return &parser.AvitoParser{}
+	}
+	return nil
+}
+
 func main() {
-	// Hello world, the web server
-	/*helloHandler := func(w http.ResponseWriter, req *http.Request) {
-		io.WriteString(w, "Hello, world!\n")
+	log.Println("Starting parser...")
+
+	cfg, err := config.LoadConfig("config.yaml")
+	if err != nil {
+		log.Fatalf("failed to load config: %v", err)
 	}
 
-	http.HandleFunc("/hello", helloHandler)
-	log.Fatal(http.ListenAndServe(":8000", nil))*/
-	log.Println("Starting requests")
+	var allAds []model.Ad
+	fetch := fetcher.NewFetcher(time.Duration(cfg.RequestTimeout)*time.Second, cfg.UserAgent)
+	ctx := context.Background()
 
-	//html := parser.ScrapeUrl("https://m.avito.ru/api/9/items?key=af0deccbgcgidddjgnvljitntccdduijhdinfgjgfjir&lastStamp=1610905380&locationId=641780&categoryId=14&page=1&display=list&limit=1")
-	//fmt.Printf("%s", html)
+	adCh := make(chan []model.Ad, 10)
+	var wg sync.WaitGroup
 
-	urls := [2]string{
-		"https://www.myhome.ge/ru/s/Сдается-в-аренду-квартира-Батуми?Keyword=Батуми&AdTypeID=3&PrTypeID=1&mapC=41.6509502,41.6360085&districts=776481390.776472116.776471185.777654897.776734274.776998491.776460995.776458944.776463102.776465448&cities=8742159&GID=8742159&FCurrencyID=1&FPriceTo=1000&BedRoomNums=2",
-		"https://ss.ge/ru/%D0%BD%D0%B5%D0%B4%D0%B2%D0%B8%D0%B6%D0%B8%D0%BC%D0%BE%D1%81%D1%82%D1%8C/l/%D0%9A%D0%B2%D0%B0%D1%80%D1%82%D0%B8%D1%80%D0%B0/%D0%90%D1%80%D0%B5%D0%BD%D0%B4%D0%B0?MunicipalityId=96&CityIdList=96&PrcSource=2&CommercialRealEstateType=&PriceType=false&CurrencyId=2&PriceTo=1000&Context.Request.Query%5BQuery%5D=&BedroomsFrom=2&FloorsFrom=5&AdditionalInformation=Natural+gas&IsPetFriendly=true&",
+	for _, baseUrl := range cfg.Urls {
+		parserImpl := selectParser(baseUrl)
+		if parserImpl == nil {
+			log.Printf("No parser for url: %s", baseUrl)
+			continue
+		}
+		for i := 1; i <= cfg.Pages; i++ {
+			url := baseUrl + "&page=" + strconv.Itoa(i)
+			wg.Add(1)
+			go func(url string, baseUrl string, page int) {
+				defer wg.Done()
+				ads, err := parserImpl.Parse(ctx, fetch, url)
+				if err != nil {
+					log.Printf("error parsing %s page %d: %v", baseUrl, page, err)
+					return
+				}
+				adCh <- ads
+				// Можно добавить time.Sleep(2 * time.Second) если нужно ограничить скорость
+			}(url, baseUrl, i)
+		}
 	}
-	parser.PrepareParse(urls[:])
 
-	fmt.Println("End parsing")
+	go func() {
+		wg.Wait()
+		close(adCh)
+	}()
+
+	for ads := range adCh {
+		allAds = append(allAds, ads...)
+	}
+
+	// Сохранение в базу данных, если включено
+	if cfg.UseDatabase {
+		db, err := storage.NewDatabase(cfg.Database)
+		if err != nil {
+			log.Fatalf("failed to connect to database: %v", err)
+		}
+		defer db.Close()
+
+		err = db.SaveAds(allAds)
+		if err != nil {
+			log.Fatalf("failed to save ads to database: %v", err)
+		}
+		log.Printf("Saved %d ads to database", len(allAds))
+	}
+
+	// Сохранение в CSV файл (опционально, если указан output_file)
+	if cfg.OutputFile != "" {
+		err = storage.WriteAdsToCSV(cfg.OutputFile, allAds)
+		if err != nil {
+			log.Fatalf("failed to write CSV: %v", err)
+		}
+		log.Println("Results also saved to CSV:", cfg.OutputFile)
+	}
+
+	log.Printf("Parsing complete. Processed %d ads total", len(allAds))
 }
