@@ -22,3 +22,5 @@ go.work
 apartments.csv
 /parser
 .DS_Store
+/bin
+rental_ads.db
