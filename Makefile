@@ -1,6 +1,6 @@
 # Makefile for rental-ad-parser
 
-.PHONY: help build test clean run run-test run-postgres dbutil stats list export clear install deps
+.PHONY: help build test clean run run-test run-postgres dbutil stats list export clear install deps api-server api-test
 
 # Default target
 help:
@@ -11,6 +11,8 @@ help:
 	@echo "  run         - Run parser with default config"
 	@echo "  run-test    - Run parser with test config (2 pages)"
 	@echo "  run-postgres- Run parser with PostgreSQL config"
+	@echo "  api-server  - Start API server"
+	@echo "  api-test    - Test API server with sample requests"
 	@echo "  dbutil      - Show dbutil help"
 	@echo "  stats       - Show database statistics"
 	@echo "  list        - List all ads in database"
@@ -28,6 +30,8 @@ build:
 	@go build -o bin/dbutil ./cmd/dbutil
 	@echo "Building test-db..."
 	@go build -o bin/test-db ./cmd/test-db
+	@echo "Building api-server..."
+	@go build -o bin/api-server ./cmd/api-server
 	@echo "Build complete!"
 
 # Test targets
@@ -46,7 +50,7 @@ clean:
 	@rm -f *.db
 	@rm -f *_export.csv
 	@rm -f test_*.csv
-	@rm -f parser dbutil test-db
+	@rm -f parser dbutil test-db api-server
 	@echo "Clean complete!"
 
 # Run targets
@@ -61,6 +65,24 @@ run-test:
 run-postgres:
 	@echo "Running parser with PostgreSQL config..."
 	@go run ./cmd/parser -config=config-postgres.yaml
+
+# API server targets
+api-server:
+	@echo "Starting API server..."
+	@go run ./cmd/api-server -config=config-api.yaml
+
+api-test:
+	@echo "Testing API server..."
+	@echo "Make sure the API server is running first with 'make api-server'"
+	@echo ""
+	@echo "Testing health endpoint..."
+	@curl -s http://localhost:8080/api/v1/health | python3 -m json.tool || echo "API server not running or curl/python3 not available"
+	@echo ""
+	@echo "Testing ads endpoint..."
+	@curl -s "http://localhost:8080/api/v1/ads?page=1&page_size=5" | python3 -m json.tool || echo "API server not running or curl/python3 not available"
+	@echo ""
+	@echo "Testing stats endpoint..."
+	@curl -s http://localhost:8080/api/v1/stats | python3 -m json.tool || echo "API server not running or curl/python3 not available"
 
 # Database utility targets
 dbutil:
@@ -167,3 +189,4 @@ quickstart:
 	@echo "3. make run-test   - Run parser with test config"
 	@echo "4. make stats      - View statistics"
 	@echo "5. make export     - Export to CSV"
+	@echo "6. make api-server - Start API server"

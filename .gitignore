@@ -24,3 +24,4 @@ apartments.csv
 .DS_Store
 /bin
 rental_ads.db
+export.csv

@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/merlex/rental-ad-parser/internal/dbconfig"
 	"github.com/merlex/rental-ad-parser/internal/model"
 )
 
@@ -13,7 +14,7 @@ func TestSQLiteDB(t *testing.T) {
 	dbFile := "test_rental_ads.db"
 	defer os.Remove(dbFile)
 
-	config := DBConfig{
+	config := dbconfig.DBConfig{
 		Driver:   "sqlite3",
 		Database: dbFile,
 	}
@@ -128,7 +129,7 @@ func TestSQLiteDB(t *testing.T) {
 }
 
 func TestInvalidDatabaseDriver(t *testing.T) {
-	config := DBConfig{
+	config := dbconfig.DBConfig{
 		Driver: "invalid_driver",
 	}
 
@@ -142,7 +143,7 @@ func BenchmarkSaveAds(b *testing.B) {
 	dbFile := "bench_test.db"
 	defer os.Remove(dbFile)
 
-	config := DBConfig{
+	config := dbconfig.DBConfig{
 		Driver:   "sqlite3",
 		Database: dbFile,
 	}

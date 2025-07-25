@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"log"
 
+	"github.com/merlex/rental-ad-parser/internal/dbconfig"
 	"github.com/merlex/rental-ad-parser/internal/model"
 	"github.com/merlex/rental-ad-parser/internal/storage"
 )
@@ -12,7 +13,7 @@ func main() {
 	fmt.Println("Testing database functionality...")
 
 	// Конфигурация для SQLite
-	config := storage.DBConfig{
+	config := dbconfig.DBConfig{
 		Driver:   "sqlite3",
 		Database: "example_rental_ads.db",
 	}

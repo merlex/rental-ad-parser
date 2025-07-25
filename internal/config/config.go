@@ -3,7 +3,7 @@ package config
 import (
 	"os"
 
-	"github.com/merlex/rental-ad-parser/internal/storage"
+	"github.com/merlex/rental-ad-parser/internal/dbconfig"
 	"gopkg.in/yaml.v3"
 )
 
@@ -11,13 +11,29 @@ import (
 // Может быть расширен по мере необходимости
 
 type Config struct {
-	Urls           []string         `yaml:"urls"`
-	Pages          int              `yaml:"pages"`
-	OutputFile     string           `yaml:"output_file"`
-	RequestTimeout int              `yaml:"request_timeout"`
-	UserAgent      string           `yaml:"user_agent"`
-	Database       storage.DBConfig `yaml:"database"`
-	UseDatabase    bool             `yaml:"use_database"`
+	Urls           []string          `yaml:"urls"`
+	Pages          int               `yaml:"pages"`
+	OutputFile     string            `yaml:"output_file"`
+	RequestTimeout int               `yaml:"request_timeout"`
+	UserAgent      string            `yaml:"user_agent"`
+	Database       dbconfig.DBConfig `yaml:"database"`
+	UseDatabase    bool              `yaml:"use_database"`
+	APIServer      APIServerConfig   `yaml:"api_server"`
+}
+
+// APIServerConfig конфигурация API сервера
+type APIServerConfig struct {
+	Enabled bool       `yaml:"enabled"`
+	Host    string     `yaml:"host"`
+	Port    string     `yaml:"port"`
+	CORS    CORSConfig `yaml:"cors"`
+}
+
+// CORSConfig настройки CORS
+type CORSConfig struct {
+	AllowedOrigins []string `yaml:"allowed_origins"`
+	AllowedMethods []string `yaml:"allowed_methods"`
+	AllowedHeaders []string `yaml:"allowed_headers"`
 }
 
 // LoadConfig загружает конфиг из файла или переменных окружения

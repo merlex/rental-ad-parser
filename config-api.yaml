@@ -1,0 +1,65 @@
+# Конфигурационный файл для rental-ad-parser с API сервером
+
+urls:
+  - "https://www.myhome.ge/ru/s/qiravdeba-bina-Batumshi/?Keyword=%D0%91%D0%B0%D1%82%D1%83%D0%BC%D0%B8&AdTypeID=3&PrTypeID=1&cities=15&FCurrencyID=1&BedRoomNums=2.3&AreaSizeID=1&AreaSizeFrom=50&FPriceTo=1000&CardView=2&deal_types=2&real_estate_types=1&currency_id=1&bedroom_types=2,3,4,5,6,7,8,9,10&area_from=50&area_types=1"
+  - "https://home.ss.ge/ru/%D0%BD%D0%B5%D0%B4%D0%B2%D0%B8%D0%B6%D0%B8%D0%BC%D0%BE%D1%81%D1%82%D1%8C/l/%D0%9A%D0%B2%D0%B0%D1%80%D1%82%D0%B8%D1%80%D0%B0/%D0%90%D1%80%D0%B5%D0%BD%D0%B4%D0%B0?cityIdList=96&municipalityId=96&areaFrom=50&currencyId=1&rooms=3%2C4%2C5%2C6&advancedSearch=%7B%22bedrooms%22%3A%7B%22from%22%3A2%7D%7D"
+
+# Настройки парсера
+pages: 10
+output_file: "" # оставляем пустым, так как используем БД
+request_timeout: 30
+user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
+
+# Настройки базы данных
+use_database: true
+database:
+  driver: "sqlite3"
+  host: ""
+  port: 0
+  user: ""
+  password: ""
+  database: "rental_ads.db"
+  sslmode: ""
+
+# Настройки API сервера
+api_server:
+  enabled: true
+  host: "0.0.0.0"
+  port: "8080"
+  cors:
+    allowed_origins:
+      - "*" # В продакшене укажите конкретные домены
+    allowed_methods:
+      - "GET"
+      - "POST"
+      - "PUT"
+      - "DELETE"
+      - "OPTIONS"
+    allowed_headers:
+      - "Accept"
+      - "Authorization"
+      - "Content-Type"
+      - "X-CSRF-Token"
+
+# Примеры использования API:
+#
+# Получить все объявления:
+# GET http://localhost:8080/api/v1/ads
+#
+# Фильтрация по цене:
+# GET http://localhost:8080/api/v1/ads?min_price=500&max_price=1000
+#
+# Поиск по тексту:
+# GET http://localhost:8080/api/v1/ads/search?q=центр
+#
+# Пагинация:
+# GET http://localhost:8080/api/v1/ads?page=2&page_size=10
+#
+# Статистика:
+# GET http://localhost:8080/api/v1/stats
+#
+# Здоровье API:
+# GET http://localhost:8080/api/v1/health
+#
+# Документация:
+# GET http://localhost:8080/api/v1/docs

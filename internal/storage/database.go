@@ -2,12 +2,21 @@ package storage
 
 import (
 	"database/sql"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "github.com/lib/pq"
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/merlex/rental-ad-parser/internal/dbconfig"
 	"github.com/merlex/rental-ad-parser/internal/model"
+	"github.com/merlex/rental-ad-parser/internal/types"
+)
+
+// Errors
+var (
+	ErrNotFound = errors.New("not found")
 )
 
 // Database интерфейс для работы с базой данных
@@ -15,18 +24,10 @@ type Database interface {
 	SaveAds(ads []model.Ad) error
 	GetAdByLink(link string) (*model.Ad, error)
 	GetAllAds() ([]model.Ad, error)
+	GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
+	GetStats() (*types.StatsResponse, error)
+	SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
 	Close() error
-}
-
-// DBConfig конфигурация базы данных
-type DBConfig struct {
-	Driver   string // "postgres" или "sqlite3"
-	Host     string
-	Port     int
-	User     string
-	Password string
-	Database string
-	SSLMode  string
 }
 
 // PostgreSQLDB реализация для PostgreSQL
@@ -40,7 +41,7 @@ type SQLiteDB struct {
 }
 
 // NewDatabase создает новое подключение к базе данных
-func NewDatabase(config DBConfig) (Database, error) {
+func NewDatabase(config dbconfig.DBConfig) (Database, error) {
 	switch config.Driver {
 	case "postgres":
 		return NewPostgreSQLDB(config)
@@ -52,7 +53,7 @@ func NewDatabase(config DBConfig) (Database, error) {
 }
 
 // NewPostgreSQLDB создает подключение к PostgreSQL
-func NewPostgreSQLDB(config DBConfig) (*PostgreSQLDB, error) {
+func NewPostgreSQLDB(config dbconfig.DBConfig) (*PostgreSQLDB, error) {
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
 		config.Host, config.Port, config.User, config.Password, config.Database, config.SSLMode)
 
@@ -74,7 +75,7 @@ func NewPostgreSQLDB(config DBConfig) (*PostgreSQLDB, error) {
 }
 
 // NewSQLiteDB создает подключение к SQLite
-func NewSQLiteDB(config DBConfig) (*SQLiteDB, error) {
+func NewSQLiteDB(config dbconfig.DBConfig) (*SQLiteDB, error) {
 	db, err := sql.Open("sqlite3", config.Database)
 	if err != nil {
 		return nil, err
@@ -280,4 +281,445 @@ func (p *PostgreSQLDB) Close() error {
 // Close закрывает соединение с SQLite
 func (s *SQLiteDB) Close() error {
 	return s.db.Close()
+}
+
+// GetAdsWithFilters получает объявления с фильтрацией и пагинацией из PostgreSQL
+func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
+	// Строим базовый запрос
+	baseQuery := `
+		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
+		FROM rental_ads`
+
+	countQuery := `SELECT COUNT(*) FROM rental_ads`
+
+	// Строим WHERE условия
+	whereConditions, args := p.buildWhereConditions(filters)
+	if len(whereConditions) > 0 {
+		whereClause := " WHERE " + strings.Join(whereConditions, " AND ")
+		baseQuery += whereClause
+		countQuery += whereClause
+	}
+
+	// Добавляем сортировку
+	orderBy := " ORDER BY "
+	if filters.SortBy != nil {
+		orderBy += *filters.SortBy
+	} else {
+		orderBy += "created_at"
+	}
+
+	if filters.SortOrder != nil && *filters.SortOrder == "asc" {
+		orderBy += " ASC"
+	} else {
+		orderBy += " DESC"
+	}
+
+	baseQuery += orderBy
+
+	// Добавляем LIMIT и OFFSET
+	types.CalculateOffset(&pagination)
+	baseQuery += fmt.Sprintf(" LIMIT %d OFFSET %d", pagination.PageSize, pagination.Offset)
+
+	// Получаем общее количество записей
+	var totalCount int64
+	err := p.db.QueryRow(countQuery, args...).Scan(&totalCount)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// Выполняем основной запрос
+	rows, err := p.db.Query(baseQuery, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var ads []types.AdResponse
+	for rows.Next() {
+		var ad types.AdResponse
+		err := rows.Scan(
+			&ad.ID, &ad.Link, &ad.Title, &ad.Address,
+			&ad.Price, &ad.Square, &ad.Floor, &ad.Updated,
+			&ad.CreatedAt, &ad.UpdatedAt,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		// Вычисляем цену за квадратный метр
+		if ad.Square > 0 {
+			pricePerSquare := float64(ad.Price) / float64(ad.Square)
+			ad.PricePerSquare = &pricePerSquare
+		}
+
+		ads = append(ads, ad)
+	}
+
+	return ads, totalCount, rows.Err()
+}
+
+// GetAdsWithFilters получает объявления с фильтрацией и пагинацией из SQLite
+func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
+	// Строим базовый запрос
+	baseQuery := `
+		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
+		FROM rental_ads`
+
+	countQuery := `SELECT COUNT(*) FROM rental_ads`
+
+	// Строим WHERE условия
+	whereConditions, args := s.buildWhereConditions(filters)
+	if len(whereConditions) > 0 {
+		whereClause := " WHERE " + strings.Join(whereConditions, " AND ")
+		baseQuery += whereClause
+		countQuery += whereClause
+	}
+
+	// Добавляем сортировку
+	orderBy := " ORDER BY "
+	if filters.SortBy != nil {
+		orderBy += *filters.SortBy
+	} else {
+		orderBy += "created_at"
+	}
+
+	if filters.SortOrder != nil && *filters.SortOrder == "asc" {
+		orderBy += " ASC"
+	} else {
+		orderBy += " DESC"
+	}
+
+	baseQuery += orderBy
+
+	// Добавляем LIMIT и OFFSET
+	types.CalculateOffset(&pagination)
+	baseQuery += fmt.Sprintf(" LIMIT %d OFFSET %d", pagination.PageSize, pagination.Offset)
+
+	// Получаем общее количество записей
+	var totalCount int64
+	err := s.db.QueryRow(countQuery, args...).Scan(&totalCount)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	// Выполняем основной запрос
+	rows, err := s.db.Query(baseQuery, args...)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var ads []types.AdResponse
+	for rows.Next() {
+		var ad types.AdResponse
+		err := rows.Scan(
+			&ad.ID, &ad.Link, &ad.Title, &ad.Address,
+			&ad.Price, &ad.Square, &ad.Floor, &ad.Updated,
+			&ad.CreatedAt, &ad.UpdatedAt,
+		)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		// Вычисляем цену за квадратный метр
+		if ad.Square > 0 {
+			pricePerSquare := float64(ad.Price) / float64(ad.Square)
+			ad.PricePerSquare = &pricePerSquare
+		}
+
+		ads = append(ads, ad)
+	}
+
+	return ads, totalCount, rows.Err()
+}
+
+// buildWhereConditions строит WHERE условия для PostgreSQL
+func (p *PostgreSQLDB) buildWhereConditions(filters types.FilterParams) ([]string, []interface{}) {
+	var conditions []string
+	var args []interface{}
+	argIndex := 1
+
+	if filters.MinPrice != nil {
+		conditions = append(conditions, fmt.Sprintf("price >= $%d", argIndex))
+		args = append(args, *filters.MinPrice)
+		argIndex++
+	}
+
+	if filters.MaxPrice != nil {
+		conditions = append(conditions, fmt.Sprintf("price <= $%d", argIndex))
+		args = append(args, *filters.MaxPrice)
+		argIndex++
+	}
+
+	if filters.MinSquare != nil {
+		conditions = append(conditions, fmt.Sprintf("square >= $%d", argIndex))
+		args = append(args, *filters.MinSquare)
+		argIndex++
+	}
+
+	if filters.MaxSquare != nil {
+		conditions = append(conditions, fmt.Sprintf("square <= $%d", argIndex))
+		args = append(args, *filters.MaxSquare)
+		argIndex++
+	}
+
+	if filters.MinFloor != nil {
+		conditions = append(conditions, fmt.Sprintf("floor >= $%d", argIndex))
+		args = append(args, *filters.MinFloor)
+		argIndex++
+	}
+
+	if filters.MaxFloor != nil {
+		conditions = append(conditions, fmt.Sprintf("floor <= $%d", argIndex))
+		args = append(args, *filters.MaxFloor)
+		argIndex++
+	}
+
+	if filters.Search != nil && *filters.Search != "" {
+		conditions = append(conditions, fmt.Sprintf("(title ILIKE $%d OR address ILIKE $%d)", argIndex, argIndex+1))
+		searchPattern := "%" + *filters.Search + "%"
+		args = append(args, searchPattern, searchPattern)
+		argIndex += 2
+	}
+
+	if filters.City != nil && *filters.City != "" {
+		conditions = append(conditions, fmt.Sprintf("address ILIKE $%d", argIndex))
+		args = append(args, "%"+*filters.City+"%")
+		argIndex++
+	}
+
+	if filters.UpdatedAfter != nil && *filters.UpdatedAfter != "" {
+		conditions = append(conditions, fmt.Sprintf("DATE(created_at) >= $%d", argIndex))
+		args = append(args, *filters.UpdatedAfter)
+		argIndex++
+	}
+
+	if filters.UpdatedBefore != nil && *filters.UpdatedBefore != "" {
+		conditions = append(conditions, fmt.Sprintf("DATE(created_at) <= $%d", argIndex))
+		args = append(args, *filters.UpdatedBefore)
+		argIndex++
+	}
+
+	return conditions, args
+}
+
+// buildWhereConditions строит WHERE условия для SQLite
+func (s *SQLiteDB) buildWhereConditions(filters types.FilterParams) ([]string, []interface{}) {
+	var conditions []string
+	var args []interface{}
+
+	if filters.MinPrice != nil {
+		conditions = append(conditions, "price >= ?")
+		args = append(args, *filters.MinPrice)
+	}
+
+	if filters.MaxPrice != nil {
+		conditions = append(conditions, "price <= ?")
+		args = append(args, *filters.MaxPrice)
+	}
+
+	if filters.MinSquare != nil {
+		conditions = append(conditions, "square >= ?")
+		args = append(args, *filters.MinSquare)
+	}
+
+	if filters.MaxSquare != nil {
+		conditions = append(conditions, "square <= ?")
+		args = append(args, *filters.MaxSquare)
+	}
+
+	if filters.MinFloor != nil {
+		conditions = append(conditions, "floor >= ?")
+		args = append(args, *filters.MinFloor)
+	}
+
+	if filters.MaxFloor != nil {
+		conditions = append(conditions, "floor <= ?")
+		args = append(args, *filters.MaxFloor)
+	}
+
+	if filters.Search != nil && *filters.Search != "" {
+		conditions = append(conditions, "(title LIKE ? OR address LIKE ?)")
+		searchPattern := "%" + *filters.Search + "%"
+		args = append(args, searchPattern, searchPattern)
+	}
+
+	if filters.City != nil && *filters.City != "" {
+		conditions = append(conditions, "address LIKE ?")
+		args = append(args, "%"+*filters.City+"%")
+	}
+
+	if filters.UpdatedAfter != nil && *filters.UpdatedAfter != "" {
+		conditions = append(conditions, "DATE(created_at) >= ?")
+		args = append(args, *filters.UpdatedAfter)
+	}
+
+	if filters.UpdatedBefore != nil && *filters.UpdatedBefore != "" {
+		conditions = append(conditions, "DATE(created_at) <= ?")
+		args = append(args, *filters.UpdatedBefore)
+	}
+
+	return conditions, args
+}
+
+// GetStats получает статистику для PostgreSQL
+func (p *PostgreSQLDB) GetStats() (*types.StatsResponse, error) {
+	stats := &types.StatsResponse{}
+
+	// Основная статистика
+	query := `
+		SELECT
+			COUNT(*) as total_ads,
+			AVG(price) as avg_price,
+			MIN(price) as min_price,
+			MAX(price) as max_price,
+			AVG(square) as avg_square,
+			MIN(square) as min_square,
+			MAX(square) as max_square,
+			AVG(CASE WHEN square > 0 THEN CAST(price AS FLOAT) / CAST(square AS FLOAT) ELSE 0 END) as avg_price_per_square
+		FROM rental_ads`
+
+	err := p.db.QueryRow(query).Scan(
+		&stats.TotalAds, &stats.AveragePrice, &stats.MinPrice, &stats.MaxPrice,
+		&stats.AverageSquare, &stats.MinSquare, &stats.MaxSquare, &stats.AveragePricePerSquare,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	// Распределение по ценам
+	stats.PriceDistribution = make(map[string]int)
+	priceRanges := []struct {
+		label string
+		min   int
+		max   int
+	}{
+		{"0-500", 0, 500},
+		{"501-1000", 501, 1000},
+		{"1001-1500", 1001, 1500},
+		{"1501-2000", 1501, 2000},
+		{"2000+", 2001, 999999},
+	}
+
+	for _, r := range priceRanges {
+		var count int
+		query := `SELECT COUNT(*) FROM rental_ads WHERE price >= $1 AND price <= $2`
+		err := p.db.QueryRow(query, r.min, r.max).Scan(&count)
+		if err == nil {
+			stats.PriceDistribution[r.label] = count
+		}
+	}
+
+	// Активность по дням (последние 30 дней)
+	activityQuery := `
+		SELECT DATE(created_at) as date, COUNT(*) as count
+		FROM rental_ads
+		WHERE created_at >= CURRENT_DATE - INTERVAL '30 days'
+		GROUP BY DATE(created_at)
+		ORDER BY date DESC
+		LIMIT 30`
+
+	rows, err := p.db.Query(activityQuery)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var daily types.DailyStats
+			if err := rows.Scan(&daily.Date, &daily.Count); err == nil {
+				stats.RecentActivity = append(stats.RecentActivity, daily)
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// GetStats получает статистику для SQLite
+func (s *SQLiteDB) GetStats() (*types.StatsResponse, error) {
+	stats := &types.StatsResponse{}
+
+	// Основная статистика
+	query := `
+		SELECT
+			COUNT(*) as total_ads,
+			AVG(price) as avg_price,
+			MIN(price) as min_price,
+			MAX(price) as max_price,
+			AVG(square) as avg_square,
+			MIN(square) as min_square,
+			MAX(square) as max_square,
+			AVG(CASE WHEN square > 0 THEN CAST(price AS REAL) / CAST(square AS REAL) ELSE 0 END) as avg_price_per_square
+		FROM rental_ads`
+
+	err := s.db.QueryRow(query).Scan(
+		&stats.TotalAds, &stats.AveragePrice, &stats.MinPrice, &stats.MaxPrice,
+		&stats.AverageSquare, &stats.MinSquare, &stats.MaxSquare, &stats.AveragePricePerSquare,
+	)
+	if err != nil {
+		return nil, err
+	}
+
+	// Распределение по ценам
+	stats.PriceDistribution = make(map[string]int)
+	priceRanges := []struct {
+		label string
+		min   int
+		max   int
+	}{
+		{"0-500", 0, 500},
+		{"501-1000", 501, 1000},
+		{"1001-1500", 1001, 1500},
+		{"1501-2000", 1501, 2000},
+		{"2000+", 2001, 999999},
+	}
+
+	for _, r := range priceRanges {
+		var count int
+		query := `SELECT COUNT(*) FROM rental_ads WHERE price >= ? AND price <= ?`
+		err := s.db.QueryRow(query, r.min, r.max).Scan(&count)
+		if err == nil {
+			stats.PriceDistribution[r.label] = count
+		}
+	}
+
+	// Активность по дням (последние 30 дней)
+	activityQuery := `
+		SELECT DATE(created_at) as date, COUNT(*) as count
+		FROM rental_ads
+		WHERE created_at >= DATE('now', '-30 days')
+		GROUP BY DATE(created_at)
+		ORDER BY date DESC
+		LIMIT 30`
+
+	rows, err := s.db.Query(activityQuery)
+	if err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var daily types.DailyStats
+			if err := rows.Scan(&daily.Date, &daily.Count); err == nil {
+				stats.RecentActivity = append(stats.RecentActivity, daily)
+			}
+		}
+	}
+
+	return stats, nil
+}
+
+// SearchAds выполняет поиск объявлений для PostgreSQL
+func (p *PostgreSQLDB) SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
+	// Добавляем поисковую строку к фильтрам
+	if query != "" {
+		filters.Search = &query
+	}
+
+	return p.GetAdsWithFilters(filters, pagination)
+}
+
+// SearchAds выполняет поиск объявлений для SQLite
+func (s *SQLiteDB) SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
+	// Добавляем поисковую строку к фильтрам
+	if query != "" {
+		filters.Search = &query
+	}
+
+	return s.GetAdsWithFilters(filters, pagination)
 }
