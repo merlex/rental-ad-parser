@@ -111,15 +111,14 @@ func (p *SsGeParser) Parse(ctx context.Context, f FetcherInterface, url string) 
 			f, _ := strconv.ParseFloat(price[:len(price)-1], 64)
 			intVar = int(f)
 		}
-
-		square := s.Find(".DesktopArticleLayout .latest_desc .latest_flat_km").Text()
+		square := s.Find("div > div > div > div:nth-child(1)").Text()
 		squareInt := 0
 		squareArr := strings.Fields(strings.TrimSpace(square))
 		if len(squareArr) > 0 {
 			squareFloat, _ := strconv.ParseFloat(squareArr[0], 32)
 			squareInt = int(squareFloat)
 		}
-		floor := s.Find(".DesktopArticleLayout .latest_desc .latest_stair_count").Text()
+		floor := s.Find("div > div > div > div:nth-child(2)").Text()
 		floorInt := 0
 		floorArr := strings.Fields(strings.TrimSpace(floor))
 		if len(floorArr) > 0 {

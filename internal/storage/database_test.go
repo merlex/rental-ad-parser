@@ -176,3 +176,72 @@ func BenchmarkSaveAds(b *testing.B) {
 		}
 	}
 }
+
+func TestClearDatabase(t *testing.T) {
+	// Создаем временную базу данных для тестов
+	dbFile := "test_clear_rental_ads.db"
+	defer os.Remove(dbFile)
+
+	config := dbconfig.DBConfig{
+		Driver:   "sqlite3",
+		Database: dbFile,
+	}
+
+	db, err := NewDatabase(config)
+	if err != nil {
+		t.Fatalf("Failed to create database: %v", err)
+	}
+	defer db.Close()
+
+	// Тестовые данные
+	testAds := []model.Ad{
+		{
+			Link:    "https://example.com/ad1",
+			Title:   "Тестовая квартира 1",
+			Address: "Батуми, ул. Тестовая 1",
+			Price:   800,
+			Square:  60,
+			Floor:   5,
+			Updated: "2024-01-01",
+		},
+		{
+			Link:    "https://example.com/ad2",
+			Title:   "Тестовая квартира 2",
+			Address: "Батуми, ул. Тестовая 2",
+			Price:   1200,
+			Square:  80,
+			Floor:   3,
+			Updated: "2024-01-02",
+		},
+	}
+
+	// Сохраняем объявления
+	err = db.SaveAds(testAds)
+	if err != nil {
+		t.Fatalf("Failed to save ads: %v", err)
+	}
+
+	// Проверяем, что объявления сохранены
+	allAds, err := db.GetAllAds()
+	if err != nil {
+		t.Fatalf("Failed to get all ads before clear: %v", err)
+	}
+	if len(allAds) != 2 {
+		t.Errorf("Expected 2 ads before clear, got %d", len(allAds))
+	}
+
+	// Вызываем метод Clear
+	err = db.Clear()
+	if err != nil {
+		t.Fatalf("Failed to clear database: %v", err)
+	}
+
+	// Проверяем, что все объявления удалены
+	allAds, err = db.GetAllAds()
+	if err != nil {
+		t.Fatalf("Failed to get all ads after clear: %v", err)
+	}
+	if len(allAds) != 0 {
+		t.Errorf("Expected 0 ads after clear, got %d", len(allAds))
+	}
+}

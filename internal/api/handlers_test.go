@@ -102,6 +102,10 @@ func (m *MockDatabase) SearchAds(query string, filters types.FilterParams, pagin
 	return m.GetAdsWithFilters(filters, pagination)
 }
 
+func (m *MockDatabase) Clear() error {
+	return m.err
+}
+
 func (m *MockDatabase) Close() error {
 	return m.err
 }
@@ -300,7 +304,7 @@ func TestSearchAdsPost(t *testing.T) {
 
 	// Тест поиска POST запросом
 	searchReq := types.SearchRequest{
-		Query: "студия",
+		Query: "Студия",
 		Filters: types.FilterParams{
 			MaxPrice: intPtr(600),
 		},

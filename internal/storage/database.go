@@ -27,6 +27,7 @@ type Database interface {
 	GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
 	GetStats() (*types.StatsResponse, error)
 	SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
+	Clear() error
 	Close() error
 }
 
@@ -130,6 +131,16 @@ func (s *SQLiteDB) createTable() error {
 	)`
 
 	_, err := s.db.Exec(query)
+	return err
+}
+
+func (s *PostgreSQLDB) Clear() error {
+	_, err := s.db.Exec("DELETE FROM rental_ads") // Замените ads на имя вашей таблицы
+	return err
+}
+
+func (s *SQLiteDB) Clear() error {
+	_, err := s.db.Exec("DELETE FROM rental_ads") // Замените ads на имя вашей таблицы
 	return err
 }
 

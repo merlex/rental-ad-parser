@@ -141,6 +141,11 @@ func (h *Handler) SearchAds(w http.ResponseWriter, r *http.Request) {
 			h.writeErrorResponse(w, http.StatusBadRequest, "Invalid filters", err.Error())
 			return
 		}
+		// Ensure the 'q' parameter from the URL is used as the search term,
+		// especially if it's provided alongside other filter parameters.
+		if query != "" {
+			filters.Search = &query
+		}
 		pagination = h.parsePagination(r)
 	}
 

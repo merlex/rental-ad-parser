@@ -200,11 +200,10 @@ func clearDatabase(db storage.Database) {
 
 	// Поскольку в интерфейсе нет метода Clear, получим все объявления и удалим их
 	// В реальной реализации лучше добавить метод Clear в интерфейс Database
-	ads, err := db.GetAllAds()
+	err := db.Clear()
 	if err != nil {
-		log.Fatalf("Failed to get ads: %v", err)
+		log.Fatalf("Failed to clear ads: %v", err)
 	}
 
-	fmt.Printf("This would clear %d ads from the database\n", len(ads))
-	fmt.Println("Clear operation is not implemented yet. Please implement Clear method in Database interface.")
+	fmt.Println("Database cleared successfully.")
 }
