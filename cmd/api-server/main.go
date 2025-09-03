@@ -51,7 +51,7 @@ func main() {
 	log.Println("Database connected successfully!")
 
 	// Создаем обработчик API
-	handler := api.NewHandler(db)
+	handler := api.NewHandler(db, cfg.APIServer.APIKey)
 
 	// Настраиваем маршруты
 	router := handler.SetupRoutes()

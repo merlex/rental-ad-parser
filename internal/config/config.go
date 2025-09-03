@@ -26,6 +26,7 @@ type APIServerConfig struct {
 	Enabled bool       `yaml:"enabled"`
 	Host    string     `yaml:"host"`
 	Port    string     `yaml:"port"`
+	APIKey  string     `yaml:"api_key"`
 	CORS    CORSConfig `yaml:"cors"`
 }
 

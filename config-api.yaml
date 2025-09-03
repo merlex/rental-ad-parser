@@ -26,6 +26,7 @@ api_server:
   enabled: true
   host: "0.0.0.0"
   port: "8080"
+  api_key: "your-secret-api-key"
   cors:
     allowed_origins:
       - "*" # В продакшене укажите конкретные домены
@@ -40,7 +41,6 @@ api_server:
       - "Authorization"
       - "Content-Type"
       - "X-CSRF-Token"
-
 # Примеры использования API:
 #
 # Получить все объявления:

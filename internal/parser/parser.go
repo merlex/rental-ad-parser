@@ -42,7 +42,7 @@ func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string
 	}
 
 	// Find the review items
-	doc.Find(".shadow-devCard").Each(func(i int, s *goquery.Selection) {
+	doc.Find(".statement-card").Each(func(i int, s *goquery.Selection) {
 		// For each item found, get the title
 		link, _ := s.Find(".card-container").Attr("href")
 		title := s.Find(".card-container .card-body .card-title").Text()
@@ -64,7 +64,11 @@ func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string
 		floorArr := strings.Fields(floor)
 		floorInt := 0
 		if len(floorArr) > 0 {
-			floorInt, _ = strconv.Atoi(strings.TrimSpace(floorArr[1]))
+			if len(floorArr) > 1 {
+				floorInt, _ = strconv.Atoi(strings.TrimSpace(floorArr[1]))
+			} else {
+				floorInt, _ = strconv.Atoi(strings.TrimSpace(floorArr[0]))
+			}
 		}
 
 		if priceInt > 0 && squareInt > 0 && floorInt > 0 {

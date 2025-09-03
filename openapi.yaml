@@ -1,0 +1,174 @@
+openapi: 3.1.0
+info:
+  title: Rental Ad Parser API
+  version: 1.0.0
+  description: REST API for retrieving data about rental advertisements
+
+paths:
+  /ads:
+    get:
+      summary: Get list of ads with filtering and pagination
+      tags:
+        - Ads
+      parameters:
+        - name: min_price
+          in: query
+          description: Minimum price
+          required: false
+          schema:
+            type: integer
+        - name: max_price
+          in: query
+          description: Maximum price
+          required: false
+          schema:
+            type: integer
+        - name: city
+          in: query
+          description: City to filter by
+          required: false
+          schema:
+            type: string
+        - name: sort_by
+          in: query
+          description: Sort field (price, square, floor, updated_at, created_at)
+          required: false
+          schema:
+            type: string
+        - name: sort_order
+          in: query
+          description: Sorting order (asc, desc)
+          required: false
+          schema:
+            type: string
+        - name: page
+          in: query
+          description: Page number for pagination
+          required: false
+          schema:
+            type: integer
+        - name: page_size
+          in: query
+          description: Number of items per page
+          required: false
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: List of ads and pagination info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RentalAdsResponse"
+
+  /ads/search:
+    get:
+      summary: Search for ads by text
+      tags:
+        - Ads
+      parameters:
+        - name: q
+          in: query
+          description: Query string to search for in ad title and address
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of ads matching the search query
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RentalAdsResponse"
+
+  /ads/{id}:
+    get:
+      summary: Get a specific ad by ID
+      tags:
+        - Ads
+      parameters:
+        - name: id
+          in: path
+          description: Ad ID
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Specific ad details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RentalAd"
+        "404":
+          description: Ad not found
+
+  /health:
+    get:
+      summary: Health check endpoint
+      tags:
+        - System
+      responses:
+        "200":
+          description: Server is healthy
+
+  /stats:
+    get:
+      summary: Database statistics
+      tags:
+        - System
+      responses:
+        "200":
+          description: Database stats and usage information
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+
+components:
+  schemas:
+    RentalAd:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        address:
+          type: string
+        price:
+          type: integer
+        square:
+          type: number
+        floor:
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+
+    RentalAdsResponse:
+      type: object
+      properties:
+        ads:
+          type: array
+          items:
+            $ref: "#/components/schemas/RentalAd"
+        pagination:
+          type: object
+          properties:
+            current_page:
+              type: integer
+            total_pages:
+              type: integer
+            total_count:
+              type: integer
+
+    Stats:
+      type: object
+      properties:
+        database_size:
+          type: string
+        active_users:
+          type: integer
+        ads_count:
+          type: integer

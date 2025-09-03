@@ -13,12 +13,13 @@ import (
 
 // Handler обрабчик HTTP запросов
 type Handler struct {
-	db storage.Database
+	db     storage.Database
+	apiKey string
 }
 
 // NewHandler создает новый обрабчик
-func NewHandler(db storage.Database) *Handler {
-	return &Handler{db: db}
+func NewHandler(db storage.Database, apiKey string) *Handler {
+	return &Handler{db: db, apiKey: apiKey}
 }
 
 // SetupRoutes настраивает маршруты API
@@ -28,21 +29,32 @@ func (h *Handler) SetupRoutes() *mux.Router {
 	// API v1
 	api := r.PathPrefix("/api/v1").Subrouter()
 
-	// Объявления
-	api.HandleFunc("/ads", h.GetAds).Methods("GET")
-	api.HandleFunc("/ads/{id:[0-9]+}", h.GetAdByID).Methods("GET")
-	api.HandleFunc("/ads/search", h.SearchAds).Methods("GET", "POST")
-
-	// Статистика
-	api.HandleFunc("/stats", h.GetStats).Methods("GET")
-
-	// Здоровье API
+	// Публичные маршруты
 	api.HandleFunc("/health", h.Health).Methods("GET")
-
-	// Документация API
 	api.HandleFunc("/docs", h.GetDocs).Methods("GET")
 
+	// Приватные маршруты
+	privateAPI := api.PathPrefix("").Subrouter()
+	privateAPI.Use(h.AuthenticationMiddleware)
+
+	privateAPI.HandleFunc("/ads", h.GetAds).Methods("GET")
+	privateAPI.HandleFunc("/ads/{id:[0-9]+}", h.GetAdByID).Methods("GET")
+	privateAPI.HandleFunc("/ads/search", h.SearchAds).Methods("GET", "POST")
+	privateAPI.HandleFunc("/stats", h.GetStats).Methods("GET")
+
 	return r
+}
+
+// AuthenticationMiddleware проверяет API ключ
+func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		clientKey := r.Header.Get("X-API-Key")
+		if h.apiKey != "" && clientKey != h.apiKey {
+			h.writeErrorResponse(w, http.StatusUnauthorized, "Unauthorized", "Invalid or missing API key")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 // GetAds возвращает список объявлений с фильтрацией и пагинацией

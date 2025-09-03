@@ -146,11 +146,46 @@ func createTestAds() []types.AdResponse {
 	}
 }
 
+func TestAuthenticationMiddleware(t *testing.T) {
+	testKey := "secret-key"
+	mockDB := &MockDatabase{ads: createTestAds()}
+	handler := api.NewHandler(mockDB, testKey)
+	router := handler.SetupRoutes()
+
+	tests := []struct {
+		name       string
+		apiKey     string
+		endpoint   string
+		expectCode int
+	}{
+		{"No Key", "", "/api/v1/ads", http.StatusUnauthorized},
+		{"Wrong Key", "wrong-key", "/api/v1/ads", http.StatusUnauthorized},
+		{"Correct Key", testKey, "/api/v1/ads", http.StatusOK},
+		{"Health Endpoint No Key", "", "/api/v1/health", http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req, _ := http.NewRequest("GET", tt.endpoint, nil)
+			if tt.apiKey != "" {
+				req.Header.Set("X-API-Key", tt.apiKey)
+			}
+
+			rr := httptest.NewRecorder()
+			router.ServeHTTP(rr, req)
+
+			if status := rr.Code; status != tt.expectCode {
+				t.Errorf("handler returned wrong status code: got %v want %v", status, tt.expectCode)
+			}
+		})
+	}
+}
+
 func TestGetAds(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест успешного получения объявлений
@@ -184,7 +219,7 @@ func TestGetAdsWithFilters(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест фильтрации по цене
@@ -219,7 +254,7 @@ func TestGetAdsPagination(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест пагинации
@@ -265,7 +300,7 @@ func TestSearchAds(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест поиска GET запросом
@@ -299,7 +334,7 @@ func TestSearchAdsPost(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест поиска POST запросом
@@ -363,7 +398,7 @@ func TestGetStats(t *testing.T) {
 	}
 
 	mockDB := &MockDatabase{stats: testStats}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/stats", nil)
@@ -394,7 +429,7 @@ func TestGetStats(t *testing.T) {
 
 func TestHealth(t *testing.T) {
 	mockDB := &MockDatabase{}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/health", nil)
@@ -421,7 +456,7 @@ func TestHealth(t *testing.T) {
 
 func TestInvalidFilters(t *testing.T) {
 	mockDB := &MockDatabase{}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	// Тест с некорректным параметром min_price
@@ -450,7 +485,7 @@ func TestInvalidFilters(t *testing.T) {
 func TestDatabaseError(t *testing.T) {
 	// Подготовка с ошибкой базы данных
 	mockDB := &MockDatabase{err: storage.ErrNotFound}
-	handler := api.NewHandler(mockDB)
+	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/ads", nil)

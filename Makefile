@@ -79,7 +79,7 @@ api-test:
 	@curl -s http://localhost:8080/api/v1/health | python3 -m json.tool || echo "API server not running or curl/python3 not available"
 	@echo ""
 	@echo "Testing ads endpoint..."
-	@curl -s "http://localhost:8080/api/v1/ads?page=1&page_size=5" | python3 -m json.tool || echo "API server not running or curl/python3 not available"
+	@curl -s -H "X-API-Key: your-secret-api-key" "http://localhost:8080/api/v1/ads?page=1&page_size=5" | python3 -m json.tool || echo "API server not running or curl/python3 not available"
 	@echo ""
 	@echo "Testing stats endpoint..."
 	@curl -s http://localhost:8080/api/v1/stats | python3 -m json.tool || echo "API server not running or curl/python3 not available"
