@@ -10,6 +10,7 @@ import (
 	"time"
 
 	api "github.com/merlex/rental-ad-parser/internal/api"
+	"github.com/merlex/rental-ad-parser/internal/auth"
 	"github.com/merlex/rental-ad-parser/internal/model"
 	"github.com/merlex/rental-ad-parser/internal/storage"
 	types "github.com/merlex/rental-ad-parser/internal/types"
@@ -148,20 +149,30 @@ func createTestAds() []types.AdResponse {
 
 func TestAuthenticationMiddleware(t *testing.T) {
 	testKey := "secret-key"
+	testSecret := "jwt-secret"
 	mockDB := &MockDatabase{ads: createTestAds()}
-	handler := api.NewHandler(mockDB, testKey)
+	handler := api.NewHandler(mockDB, testKey, testSecret)
 	router := handler.SetupRoutes()
+
+	// Генерируем токен для теста
+	token, err := auth.GenerateJWT("testuser", testSecret)
+	if err != nil {
+		t.Fatalf("Failed to generate token: %v", err)
+	}
 
 	tests := []struct {
 		name       string
 		apiKey     string
+		token      string
 		endpoint   string
 		expectCode int
 	}{
-		{"No Key", "", "/api/v1/ads", http.StatusUnauthorized},
-		{"Wrong Key", "wrong-key", "/api/v1/ads", http.StatusUnauthorized},
-		{"Correct Key", testKey, "/api/v1/ads", http.StatusOK},
-		{"Health Endpoint No Key", "", "/api/v1/health", http.StatusOK},
+		{"No Key", "", "", "/api/v1/ads", http.StatusUnauthorized},
+		{"Wrong Key", "wrong-key", "", "/api/v1/ads", http.StatusUnauthorized},
+		{"Correct Key", testKey, "", "/api/v1/ads", http.StatusOK},
+		{"Correct Token", "", token, "/api/v1/ads", http.StatusOK},
+		{"Wrong Token", "", "wrong-token", "/api/v1/ads", http.StatusUnauthorized},
+		{"Health Endpoint No Key", "", "", "/api/v1/health", http.StatusOK},
 	}
 
 	for _, tt := range tests {
@@ -169,6 +180,9 @@ func TestAuthenticationMiddleware(t *testing.T) {
 			req, _ := http.NewRequest("GET", tt.endpoint, nil)
 			if tt.apiKey != "" {
 				req.Header.Set("X-API-Key", tt.apiKey)
+			}
+			if tt.token != "" {
+				req.Header.Set("Authorization", "Bearer "+tt.token)
 			}
 
 			rr := httptest.NewRecorder()
@@ -185,7 +199,7 @@ func TestGetAds(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест успешного получения объявлений
@@ -193,6 +207,7 @@ func TestGetAds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -219,7 +234,7 @@ func TestGetAdsWithFilters(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест фильтрации по цене
@@ -227,6 +242,7 @@ func TestGetAdsWithFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -240,7 +256,7 @@ func TestGetAdsWithFilters(t *testing.T) {
 		t.Fatalf("Failed to unmarshal response: %v", err)
 	}
 
-	// Должна остаться только одна квартира с ceной >= 600
+	// Должна остаться только одна квартира с цeной >= 600
 	if len(response.Data) != 1 {
 		t.Errorf("Expected 1 ad after filtering, got %d", len(response.Data))
 	}
@@ -254,7 +270,7 @@ func TestGetAdsPagination(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест пагинации
@@ -262,6 +278,7 @@ func TestGetAdsPagination(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -300,7 +317,7 @@ func TestSearchAds(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест поиска GET запросом
@@ -308,6 +325,7 @@ func TestSearchAds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -334,7 +352,7 @@ func TestSearchAdsPost(t *testing.T) {
 	// Подготовка
 	testAds := createTestAds()
 	mockDB := &MockDatabase{ads: testAds}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест поиска POST запросом
@@ -359,6 +377,7 @@ func TestSearchAdsPost(t *testing.T) {
 		t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -398,13 +417,14 @@ func TestGetStats(t *testing.T) {
 	}
 
 	mockDB := &MockDatabase{stats: testStats}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/stats", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -429,7 +449,7 @@ func TestGetStats(t *testing.T) {
 
 func TestHealth(t *testing.T) {
 	mockDB := &MockDatabase{}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/health", nil)
@@ -456,7 +476,7 @@ func TestHealth(t *testing.T) {
 
 func TestInvalidFilters(t *testing.T) {
 	mockDB := &MockDatabase{}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	// Тест с некорректным параметром min_price
@@ -464,6 +484,7 @@ func TestInvalidFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)
@@ -485,13 +506,14 @@ func TestInvalidFilters(t *testing.T) {
 func TestDatabaseError(t *testing.T) {
 	// Подготовка с ошибкой базы данных
 	mockDB := &MockDatabase{err: storage.ErrNotFound}
-	handler := api.NewHandler(mockDB, "") // Fix: Pass empty api key
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
 	router := handler.SetupRoutes()
 
 	req, err := http.NewRequest("GET", "/api/v1/ads", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
+	req.Header.Set("X-API-Key", "secret-key")
 
 	rr := httptest.NewRecorder()
 	router.ServeHTTP(rr, req)

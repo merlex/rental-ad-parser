@@ -5,21 +5,24 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/merlex/rental-ad-parser/internal/auth"
 	"github.com/merlex/rental-ad-parser/internal/storage"
 	"github.com/merlex/rental-ad-parser/internal/types"
 )
 
 // Handler обрабчик HTTP запросов
 type Handler struct {
-	db     storage.Database
-	apiKey string
+	db        storage.Database
+	apiKey    string
+	jwtSecret string
 }
 
 // NewHandler создает новый обрабчик
-func NewHandler(db storage.Database, apiKey string) *Handler {
-	return &Handler{db: db, apiKey: apiKey}
+func NewHandler(db storage.Database, apiKey string, jwtSecret string) *Handler {
+	return &Handler{db: db, apiKey: apiKey, jwtSecret: jwtSecret}
 }
 
 // SetupRoutes настраивает маршруты API
@@ -32,6 +35,7 @@ func (h *Handler) SetupRoutes() *mux.Router {
 	// Публичные маршруты
 	api.HandleFunc("/health", h.Health).Methods("GET")
 	api.HandleFunc("/docs", h.GetDocs).Methods("GET")
+	api.HandleFunc("/login", h.Login).Methods("POST")
 
 	// Приватные маршруты
 	privateAPI := api.PathPrefix("").Subrouter()
@@ -45,16 +49,53 @@ func (h *Handler) SetupRoutes() *mux.Router {
 	return r
 }
 
-// AuthenticationMiddleware проверяет API ключ
+// AuthenticationMiddleware проверяет API ключ или JWT токен
 func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Проверяем JWT токен
+		authHeader := r.Header.Get("Authorization")
+		if authHeader != "" {
+			tokenString := strings.TrimPrefix(authHeader, "Bearer ")
+			if token, err := auth.ValidateJWT(tokenString, h.jwtSecret); err == nil && token.Valid {
+				next.ServeHTTP(w, r)
+				return
+			}
+		}
+
+		// Проверяем API ключ
 		clientKey := r.Header.Get("X-API-Key")
-		if h.apiKey != "" && clientKey != h.apiKey {
-			h.writeErrorResponse(w, http.StatusUnauthorized, "Unauthorized", "Invalid or missing API key")
+		if h.apiKey != "" && clientKey == h.apiKey {
+			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(w, r)
+
+		h.writeErrorResponse(w, http.StatusUnauthorized, "Unauthorized", "Invalid or missing API key or JWT token")
 	})
+}
+
+// Login аутентифицирует пользователя и возвращает JWT токен
+func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	var creds struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&creds); err != nil {
+		h.writeErrorResponse(w, http.StatusBadRequest, "Invalid request", "Invalid JSON")
+		return
+	}
+
+	// TODO: Проверить логин и пароль в базе данных
+	if creds.Username == "admin" && creds.Password == "password" {
+		token, err := auth.GenerateJWT(creds.Username, h.jwtSecret)
+		if err != nil {
+			h.writeErrorResponse(w, http.StatusInternalServerError, "Failed to generate token", err.Error())
+			return
+		}
+		h.writeJSONResponse(w, http.StatusOK, map[string]string{"token": token})
+	} else {
+		h.writeErrorResponse(w, http.StatusUnauthorized, "Unauthorized", "Invalid credentials")
+	}
 }
 
 // GetAds возвращает список объявлений с фильтрацией и пагинацией

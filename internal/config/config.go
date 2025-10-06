@@ -23,11 +23,12 @@ type Config struct {
 
 // APIServerConfig конфигурация API сервера
 type APIServerConfig struct {
-	Enabled bool       `yaml:"enabled"`
-	Host    string     `yaml:"host"`
-	Port    string     `yaml:"port"`
-	APIKey  string     `yaml:"api_key"`
-	CORS    CORSConfig `yaml:"cors"`
+	Enabled   bool       `yaml:"enabled"`
+	Host      string     `yaml:"host"`
+	Port      string     `yaml:"port"`
+	APIKey    string     `yaml:"api_key"`
+	JWTSecret string     `yaml:"jwt_secret"`
+	CORS      CORSConfig `yaml:"cors"`
 }
 
 // CORSConfig настройки CORS

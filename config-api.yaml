@@ -27,6 +27,7 @@ api_server:
   host: "0.0.0.0"
   port: "8080"
   api_key: "your-secret-api-key"
+  jwt_secret: "your-super-secret-jwt-secret"
   cors:
     allowed_origins:
       - "*" # В продакшене укажите конкретные домены
