@@ -27,6 +27,7 @@ type Database interface {
 	GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
 	GetStats() (*types.StatsResponse, error)
 	SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
+	GetLatestAds(limit int) ([]model.Ad, error)
 	Clear() error
 	Close() error
 }
@@ -733,4 +734,58 @@ func (s *SQLiteDB) SearchAds(query string, filters types.FilterParams, paginatio
 	}
 
 	return s.GetAdsWithFilters(filters, pagination)
+}
+
+// GetLatestAds retrieves the latest ads from PostgreSQL
+func (p *PostgreSQLDB) GetLatestAds(limit int) ([]model.Ad, error) {
+	query := `
+		SELECT link, title, address, price, square, floor, updated
+		FROM rental_ads
+		ORDER BY created_at DESC
+		LIMIT $1`
+
+	rows, err := p.db.Query(query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ads []model.Ad
+	for rows.Next() {
+		var ad model.Ad
+		err := rows.Scan(&ad.Link, &ad.Title, &ad.Address, &ad.Price, &ad.Square, &ad.Floor, &ad.Updated)
+		if err != nil {
+			return nil, err
+		}
+		ads = append(ads, ad)
+	}
+
+	return ads, rows.Err()
+}
+
+// GetLatestAds retrieves the latest ads from SQLite
+func (s *SQLiteDB) GetLatestAds(limit int) ([]model.Ad, error) {
+	query := `
+		SELECT link, title, address, price, square, floor, updated
+		FROM rental_ads
+		ORDER BY created_at DESC
+		LIMIT ?`
+
+	rows, err := s.db.Query(query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var ads []model.Ad
+	for rows.Next() {
+		var ad model.Ad
+		err := rows.Scan(&ad.Link, &ad.Title, &ad.Address, &ad.Price, &ad.Square, &ad.Floor, &ad.Updated)
+		if err != nil {
+			return nil, err
+		}
+		ads = append(ads, ad)
+	}
+
+	return ads, rows.Err()
 }

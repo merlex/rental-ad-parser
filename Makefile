@@ -1,26 +1,27 @@
 # Makefile for rental-ad-parser
 
-.PHONY: help build test clean run run-test run-postgres dbutil stats list export clear install deps api-server api-test
+.PHONY: help build test clean run run-test run-postgres dbutil stats list export clear install deps api-server api-test telegram-notify
 
 # Default target
 help:
 	@echo "Available targets:"
-	@echo "  build       - Build all binaries"
-	@echo "  test        - Run all tests"
-	@echo "  clean       - Clean build artifacts and test files"
-	@echo "  run         - Run parser with default config"
-	@echo "  run-test    - Run parser with test config (2 pages)"
-	@echo "  run-postgres- Run parser with PostgreSQL config"
-	@echo "  api-server  - Start API server"
-	@echo "  api-test    - Test API server with sample requests"
-	@echo "  dbutil      - Show dbutil help"
-	@echo "  stats       - Show database statistics"
-	@echo "  list        - List all ads in database"
-	@echo "  export      - Export ads to CSV"
-	@echo "  clear       - Clear database (interactive)"
-	@echo "  install     - Install dependencies"
-	@echo "  deps        - Update dependencies"
-	@echo "  demo        - Run database demo"
+	@echo "  build           - Build all binaries"
+	@echo "  test            - Run all tests"
+	@echo "  clean           - Clean build artifacts and test files"
+	@echo "  run             - Run parser with default config"
+	@echo "  run-test        - Run parser with test config (2 pages)"
+	@echo "  run-postgres    - Run parser with PostgreSQL config"
+	@echo "  api-server      - Start API server"
+	@echo "  api-test        - Test API server with sample requests"
+	@echo "  dbutil          - Show dbutil help"
+	@echo "  stats           - Show database statistics"
+	@echo "  list            - List all ads in database"
+	@echo "  export          - Export ads to CSV"
+	@echo "  clear           - Clear database (interactive)"
+	@echo "  install         - Install dependencies"
+	@echo "  deps            - Update dependencies"
+	@echo "  demo            - Run database demo"
+	@echo "  telegram-notify - Send latest 10 ads to Telegram"
 
 # Build targets
 build:
@@ -32,6 +33,8 @@ build:
 	@go build -o bin/test-db ./cmd/test-db
 	@echo "Building api-server..."
 	@go build -o bin/api-server ./cmd/api-server
+	@echo "Building telegram-notifier..."
+	@go build -o bin/telegram-notifier ./cmd/telegram-notifier
 	@echo "Build complete!"
 
 # Test targets
@@ -65,6 +68,10 @@ run-test:
 run-postgres:
 	@echo "Running parser with PostgreSQL config..."
 	@go run ./cmd/parser -config=config-postgres.yaml
+
+telegram-notify:
+	@echo "Sending latest 10 ads to Telegram..."
+	@go run ./cmd/telegram-notifier -config=config.yaml
 
 # API server targets
 api-server:

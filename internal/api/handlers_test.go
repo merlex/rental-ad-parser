@@ -35,6 +35,10 @@ func (m *MockDatabase) GetAllAds() ([]model.Ad, error) {
 	return nil, m.err
 }
 
+func (m *MockDatabase) GetLatestAds(limit int) ([]model.Ad, error) {
+	return nil, m.err
+}
+
 func (m *MockDatabase) GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
 	if m.err != nil {
 		return nil, 0, m.err

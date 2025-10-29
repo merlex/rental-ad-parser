@@ -18,3 +18,8 @@ database:
   password: "password" # для PostgreSQL
   database: "rental_ads.db" # путь к файлу для SQLite или имя БД для PostgreSQL
   sslmode: "disable" # для PostgreSQL
+
+telegram:
+  enabled: false # Включить или выключить отправку уведомлений в Telegram
+  bot_token: "" # Токен вашего Telegram бота
+  channel_id: "" # ID канала или чата, куда будут отправляться сообщения (например, "-1001234567890")
