@@ -18,18 +18,29 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/model"
 )
 
+// FetcherInterface defines the interface for a web page fetcher.
 type FetcherInterface interface {
 	FetchURL(ctx context.Context, url string) (io.Reader, error)
 }
 
-// AdParser описывает интерфейс для парсера объявлений
+// AdParser describes the interface for an ad parser.
 type AdParser interface {
 	Parse(ctx context.Context, fetcher FetcherInterface, url string) ([]model.Ad, error)
 }
 
-// MyHomeParser реализует AdParser для сайта myhome.ge
+// MyHomeParser implements AdParser for the myhome.ge website.
 type MyHomeParser struct{}
 
+// Parse scrapes rental ads from a myhome.ge URL.
+//
+// Parameters:
+//   - ctx: The context for the request.
+//   - f: The FetcherInterface to use for fetching the URL.
+//   - url: The URL of the page to parse.
+//
+// Returns:
+//   - A slice of model.Ad containing the parsed ads.
+//   - An error if fetching or parsing fails.
 func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
 	items := []model.Ad{}
 	reader, err := f.FetchURL(ctx, url)
@@ -41,9 +52,7 @@ func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string
 		return nil, err
 	}
 
-	// Find the review items
 	doc.Find(".statement-card").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
 		link, _ := s.Find(".card-container").Attr("href")
 		title := s.Find(".card-container .card-body .card-title").Text()
 		address := s.Find(".card-container .card-body .card-text .address").Text()
@@ -88,9 +97,19 @@ func (p *MyHomeParser) Parse(ctx context.Context, f FetcherInterface, url string
 	return items, nil
 }
 
-// SsGeParser реализует AdParser для сайта ss.ge
+// SsGeParser implements AdParser for the ss.ge website.
 type SsGeParser struct{}
 
+// Parse scrapes rental ads from a ss.ge URL.
+//
+// Parameters:
+//   - ctx: The context for the request.
+//   - f: The FetcherInterface to use for fetching the URL.
+//   - url: The URL of the page to parse.
+//
+// Returns:
+//   - A slice of model.Ad containing the parsed ads.
+//   - An error if fetching or parsing fails.
 func (p *SsGeParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
 	items := []model.Ad{}
 	reader, err := f.FetchURL(ctx, url)
@@ -102,9 +121,7 @@ func (p *SsGeParser) Parse(ctx context.Context, f FetcherInterface, url string) 
 		return nil, err
 	}
 
-	// Find the review items
 	doc.Find(".listing-container .top-grid-lard div > a").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
 		link, _ := s.Attr("href")
 		title := s.Find("div > div .listing-detailed-item-title").Text()
 
@@ -145,9 +162,19 @@ func (p *SsGeParser) Parse(ctx context.Context, f FetcherInterface, url string) 
 	return items, nil
 }
 
-// AvitoParser реализует AdParser для сайта avito
+// AvitoParser implements AdParser for the avito website.
 type AvitoParser struct{}
 
+// Parse scrapes rental ads from an avito URL.
+//
+// Parameters:
+//   - ctx: The context for the request.
+//   - f: The FetcherInterface to use for fetching the URL.
+//   - url: The URL of the page to parse.
+//
+// Returns:
+//   - A slice of model.Ad containing the parsed ads.
+//   - An error if fetching or parsing fails.
 func (p *AvitoParser) Parse(ctx context.Context, f FetcherInterface, url string) ([]model.Ad, error) {
 	items := []model.Ad{}
 	reader, err := f.FetchURL(ctx, url)
@@ -159,9 +186,7 @@ func (p *AvitoParser) Parse(ctx context.Context, f FetcherInterface, url string)
 		return nil, err
 	}
 
-	// Find the review items
 	doc.Find(".latest_articles_block.listing-section .latest_article_each").Each(func(i int, s *goquery.Selection) {
-		// For each item found, get the title
 		link, _ := s.Find(".DesktopArticleLayout .latest_desc > div > a").Attr("href")
 		title := s.Find(".DesktopArticleLayout .latest_desc > div > a .latest_title").Text()
 		price := s.Find(".DesktopArticleLayout .latest_right .price-spot.dalla .latest_price").Text()
@@ -196,6 +221,13 @@ func init() {
 	}
 }
 
+// ScrapeUrl fetches a URL and returns its content as an io.Reader.
+//
+// Parameters:
+//   - url: The URL to scrape.
+//
+// Returns:
+//   - An io.Reader for the response body.
 func ScrapeUrl(url string) io.Reader {
 	log.Println(url)
 	req, err := http.NewRequest(http.MethodGet, url, nil)
@@ -203,12 +235,10 @@ func ScrapeUrl(url string) io.Reader {
 		log.Fatal(err)
 	}
 
-	//Set headers
 	req.Header.Add("accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9")
 	req.Header.Add("user-agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36")
 	req.Header.Add("accept-language", "ru-RU,ru;q=0.9")
 
-	// Request the HTML page.
 	res, err := client.Do(req)
 	if err != nil {
 		log.Fatal(err)
@@ -219,7 +249,6 @@ func ScrapeUrl(url string) io.Reader {
 		log.Fatalf("status code error: %d %s", res.StatusCode, res.Status)
 	}
 
-	// Load the HTML document
 	html, err := io.ReadAll(res.Body)
 	if err != nil {
 		log.Fatal(err)
@@ -227,6 +256,10 @@ func ScrapeUrl(url string) io.Reader {
 	return bytes.NewReader(html)
 }
 
+// PrepareParse prepares and initiates the parsing process for a list of URLs.
+//
+// Parameters:
+//   - urls: A slice of URLs to parse.
 func PrepareParse(urls []string) {
 	var wg sync.WaitGroup
 	ch := make(chan model.Ad, 10)
@@ -242,7 +275,7 @@ func PrepareParse(urls []string) {
 				defer wg.Done()
 				urlWithPage := fmt.Sprintf("%s&Page=%d", url, j)
 				time.Sleep(2 * time.Second)
-				items, err := myHomeParser.Parse(context.Background(), nil, urlWithPage) // Pass context.Background() and nil for fetcher
+				items, err := myHomeParser.Parse(context.Background(), nil, urlWithPage)
 				if err != nil {
 					log.Fatal(err)
 					return
@@ -256,7 +289,7 @@ func PrepareParse(urls []string) {
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
-				items, err := ssGeParser.Parse(context.Background(), nil, urls[1]) // Pass context.Background() and nil for fetcher
+				items, err := ssGeParser.Parse(context.Background(), nil, urls[1])
 				if err != nil {
 					log.Fatal(err)
 					return
@@ -296,7 +329,12 @@ func PrepareParse(urls []string) {
 	}
 }
 
-// writeAd временно оставляем для совместимости, позже вынесем в storage
+// writeAd writes a single ad to a CSV file.
+// This is a temporary function and will be moved to the storage package.
+//
+// Parameters:
+//   - a: The ad to write.
+//   - f: The file to write to.
 func writeAd(a model.Ad, f *os.File) {
 	_, err := f.WriteString(fmt.Sprintf("\"%s\",\"%d\",\"%d\",\"%d\",\"%s\",\"%s\",\"%s\"\n", a.Title, a.Square, a.Price, a.Floor, a.Address, a.Updated, a.Link))
 	if err != nil {

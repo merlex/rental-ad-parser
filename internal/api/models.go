@@ -7,7 +7,17 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/types"
 )
 
-// ConvertToAdResponse converts model.Ad to AdResponse
+// ConvertToAdResponse converts a model.Ad object to a types.AdResponse object.
+// It calculates the price per square meter and populates the response structure.
+//
+// Parameters:
+//   - ad: The model.Ad object to convert.
+//   - id: The unique identifier for the ad.
+//   - createdAt: The timestamp when the ad was created.
+//   - updatedAt: The timestamp when the ad was last updated.
+//
+// Returns:
+//   - A types.AdResponse object suitable for API responses.
 func ConvertToAdResponse(ad model.Ad, id int64, createdAt, updatedAt time.Time) types.AdResponse {
 	response := types.AdResponse{
 		ID:        id,
@@ -22,7 +32,7 @@ func ConvertToAdResponse(ad model.Ad, id int64, createdAt, updatedAt time.Time) 
 		UpdatedAt: updatedAt,
 	}
 
-	// Вычисляем цену за квадратный метр
+	// Calculate price per square meter
 	if ad.Square > 0 {
 		pricePerSquare := float64(ad.Price) / float64(ad.Square)
 		response.PricePerSquare = &pricePerSquare
@@ -31,7 +41,11 @@ func ConvertToAdResponse(ad model.Ad, id int64, createdAt, updatedAt time.Time) 
 	return response
 }
 
-// DefaultPagination возвращает параметры пагинации по умолчанию
+// DefaultPagination returns the default pagination parameters.
+// By default, it returns page 1 with a page size of 20.
+//
+// Returns:
+//   - A types.PaginationParams object with default values.
 func DefaultPagination() types.PaginationParams {
 	return types.PaginationParams{
 		Page:     1,
@@ -40,7 +54,11 @@ func DefaultPagination() types.PaginationParams {
 	}
 }
 
-// DefaultFilters возвращает фильтры по умолчанию
+// DefaultFilters returns the default filter parameters.
+// By default, it sorts by "created_at" in descending order.
+//
+// Returns:
+//   - A types.FilterParams object with default sorting values.
 func DefaultFilters() types.FilterParams {
 	sortBy := "created_at"
 	sortOrder := "desc"

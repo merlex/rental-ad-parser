@@ -13,31 +13,45 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/types"
 )
 
-// Handler обрабчик HTTP запросов
+// Handler handles HTTP requests for the API.
+// It holds the database connection, API key, and JWT secret.
 type Handler struct {
 	db        storage.Database
 	apiKey    string
 	jwtSecret string
 }
 
-// NewHandler создает новый обрабчик
+// NewHandler creates a new API handler.
+// It takes a database connection, an API key for authentication, and a JWT secret.
+//
+// Parameters:
+//   - db: The database interface for data access.
+//   - apiKey: The secret key for API authentication.
+//   - jwtSecret: The secret key for generating and validating JWT tokens.
+//
+// Returns:
+//   - A pointer to the newly created Handler.
 func NewHandler(db storage.Database, apiKey string, jwtSecret string) *Handler {
 	return &Handler{db: db, apiKey: apiKey, jwtSecret: jwtSecret}
 }
 
-// SetupRoutes настраивает маршруты API
+// SetupRoutes configures the API routes and returns the router.
+// It defines public and private endpoints, and sets up authentication middleware.
+//
+// Returns:
+//   - A pointer to the configured mux.Router.
 func (h *Handler) SetupRoutes() *mux.Router {
 	r := mux.NewRouter()
 
 	// API v1
 	api := r.PathPrefix("/api/v1").Subrouter()
 
-	// Публичные маршруты
+	// Public routes
 	api.HandleFunc("/health", h.Health).Methods("GET")
 	api.HandleFunc("/docs", h.GetDocs).Methods("GET")
 	api.HandleFunc("/login", h.Login).Methods("POST")
 
-	// Приватные маршруты
+	// Private routes
 	privateAPI := api.PathPrefix("").Subrouter()
 	privateAPI.Use(h.AuthenticationMiddleware)
 
@@ -49,10 +63,17 @@ func (h *Handler) SetupRoutes() *mux.Router {
 	return r
 }
 
-// AuthenticationMiddleware проверяет API ключ или JWT токен
+// AuthenticationMiddleware checks for a valid API key or JWT token.
+// It's a middleware that protects private routes.
+//
+// Parameters:
+//   - next: The next http.Handler in the chain.
+//
+// Returns:
+//   - An http.Handler that performs the authentication check.
 func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Проверяем JWT токен
+		// Check for JWT token
 		authHeader := r.Header.Get("Authorization")
 		if authHeader != "" {
 			tokenString := strings.TrimPrefix(authHeader, "Bearer ")
@@ -62,7 +83,7 @@ func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 			}
 		}
 
-		// Проверяем API ключ
+		// Check for API key
 		clientKey := r.Header.Get("X-API-Key")
 		if h.apiKey != "" && clientKey == h.apiKey {
 			next.ServeHTTP(w, r)
@@ -73,7 +94,12 @@ func (h *Handler) AuthenticationMiddleware(next http.Handler) http.Handler {
 	})
 }
 
-// Login аутентифицирует пользователя и возвращает JWT токен
+// Login authenticates a user and returns a JWT token.
+// It expects a JSON body with "username" and "password".
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	var creds struct {
 		Username string `json:"username"`
@@ -85,7 +111,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// TODO: Проверить логин и пароль в базе данных
+	// TODO: Replace with database-driven authentication
 	if creds.Username == "admin" && creds.Password == "password" {
 		token, err := auth.GenerateJWT(creds.Username, h.jwtSecret)
 		if err != nil {
@@ -98,9 +124,14 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GetAds возвращает список объявлений с фильтрацией и пагинацией
+// GetAds returns a paginated and filtered list of rental ads.
+// It parses filter and pagination parameters from the request URL.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) GetAds(w http.ResponseWriter, r *http.Request) {
-	// Парсим параметры запроса
+	// Parse request parameters
 	filters, err := h.parseFilters(r)
 	if err != nil {
 		h.writeErrorResponse(w, http.StatusBadRequest, "Invalid filters", err.Error())
@@ -109,26 +140,30 @@ func (h *Handler) GetAds(w http.ResponseWriter, r *http.Request) {
 
 	pagination := h.parsePagination(r)
 
-	// Валидируем фильтры
+	// Validate filters
 	if err := filters.Validate(); err != nil {
 		h.writeErrorResponse(w, http.StatusBadRequest, "Invalid filters", err.Error())
 		return
 	}
 
-	// Получаем данные из БД
+	// Fetch data from the database
 	ads, totalCount, err := h.db.GetAdsWithFilters(filters, pagination)
 	if err != nil {
 		h.writeErrorResponse(w, http.StatusInternalServerError, "Database error", err.Error())
 		return
 	}
 
-	// Формируем ответ
+	// Build and send the response
 	response := h.buildPaginatedResponse(ads, totalCount, pagination, &filters)
-
 	h.writeJSONResponse(w, http.StatusOK, response)
 }
 
-// GetAdByID возвращает объявление по ID
+// GetAdByID returns a single rental ad by its ID.
+// The ID is extracted from the URL path.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr := vars["id"]
@@ -139,7 +174,7 @@ func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Получаем объявление с фильтром по ID (через лимит 1)
+	// Fetch the ad by ID
 	filters := types.FilterParams{
 		SortBy: stringPtr("id"),
 	}
@@ -151,7 +186,7 @@ func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Ищем объявление с нужным ID
+	// Find the specific ad
 	var foundAd *types.AdResponse
 	for _, ad := range ads {
 		if ad.ID == id {
@@ -168,14 +203,19 @@ func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 	h.writeJSONResponse(w, http.StatusOK, foundAd)
 }
 
-// SearchAds выполняет поиск объявлений
+// SearchAds performs a search for rental ads.
+// It supports both GET requests with URL parameters and POST requests with a JSON body.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) SearchAds(w http.ResponseWriter, r *http.Request) {
 	var query string
 	var filters types.FilterParams
 	var pagination types.PaginationParams
 
 	if r.Method == "POST" {
-		// POST запрос с JSON телом
+		// POST request with JSON body
 		var searchReq types.SearchRequest
 		if err := json.NewDecoder(r.Body).Decode(&searchReq); err != nil {
 			h.writeErrorResponse(w, http.StatusBadRequest, "Invalid JSON", err.Error())
@@ -186,7 +226,7 @@ func (h *Handler) SearchAds(w http.ResponseWriter, r *http.Request) {
 		filters = searchReq.Filters
 		pagination = searchReq.Pagination
 	} else {
-		// GET запрос с query параметрами
+		// GET request with query parameters
 		query = r.URL.Query().Get("q")
 		var err error
 		filters, err = h.parseFilters(r)
@@ -194,34 +234,35 @@ func (h *Handler) SearchAds(w http.ResponseWriter, r *http.Request) {
 			h.writeErrorResponse(w, http.StatusBadRequest, "Invalid filters", err.Error())
 			return
 		}
-		// Ensure the 'q' parameter from the URL is used as the search term,
-		// especially if it's provided alongside other filter parameters.
 		if query != "" {
 			filters.Search = &query
 		}
 		pagination = h.parsePagination(r)
 	}
 
-	// Валидируем фильтры
+	// Validate filters
 	if err := filters.Validate(); err != nil {
 		h.writeErrorResponse(w, http.StatusBadRequest, "Invalid filters", err.Error())
 		return
 	}
 
-	// Выполняем поиск
+	// Perform the search
 	ads, totalCount, err := h.db.SearchAds(query, filters, pagination)
 	if err != nil {
 		h.writeErrorResponse(w, http.StatusInternalServerError, "Database error", err.Error())
 		return
 	}
 
-	// Формируем ответ
+	// Build and send the response
 	response := h.buildPaginatedResponse(ads, totalCount, pagination, &filters)
-
 	h.writeJSONResponse(w, http.StatusOK, response)
 }
 
-// GetStats возвращает статистику
+// GetStats returns database statistics.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
 	stats, err := h.db.GetStats()
 	if err != nil {
@@ -232,7 +273,12 @@ func (h *Handler) GetStats(w http.ResponseWriter, r *http.Request) {
 	h.writeJSONResponse(w, http.StatusOK, stats)
 }
 
-// Health проверка здоровья API
+// Health performs a health check of the API.
+// It returns a "healthy" status along with a timestamp and version.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	health := map[string]interface{}{
 		"status":    "healthy",
@@ -243,7 +289,12 @@ func (h *Handler) Health(w http.ResponseWriter, r *http.Request) {
 	h.writeJSONResponse(w, http.StatusOK, health)
 }
 
-// GetDocs возвращает документацию API
+// GetDocs returns the API documentation.
+// It provides information about available endpoints and parameters.
+//
+// Parameters:
+//   - w: The http.ResponseWriter to write the response to.
+//   - r: The *http.Request containing the request details.
 func (h *Handler) GetDocs(w http.ResponseWriter, r *http.Request) {
 	docs := map[string]interface{}{
 		"name":        "Rental Ad Parser API",
@@ -298,12 +349,12 @@ func (h *Handler) GetDocs(w http.ResponseWriter, r *http.Request) {
 	h.writeJSONResponse(w, http.StatusOK, docs)
 }
 
-// parseFilters парсит фильтры из HTTP запроса
+// parseFilters parses filter parameters from an HTTP request.
 func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 	filters := DefaultFilters()
 	query := r.URL.Query()
 
-	// Цена
+	// Price
 	if minPrice := query.Get("min_price"); minPrice != "" {
 		if val, err := strconv.Atoi(minPrice); err == nil {
 			filters.MinPrice = &val
@@ -320,7 +371,7 @@ func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 		}
 	}
 
-	// Площадь
+	// Square
 	if minSquare := query.Get("min_square"); minSquare != "" {
 		if val, err := strconv.Atoi(minSquare); err == nil {
 			filters.MinSquare = &val
@@ -337,7 +388,7 @@ func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 		}
 	}
 
-	// Этаж
+	// Floor
 	if minFloor := query.Get("min_floor"); minFloor != "" {
 		if val, err := strconv.Atoi(minFloor); err == nil {
 			filters.MinFloor = &val
@@ -354,17 +405,17 @@ func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 		}
 	}
 
-	// Поиск
+	// Search
 	if search := query.Get("search"); search != "" {
 		filters.Search = &search
 	}
 
-	// Город
+	// City
 	if city := query.Get("city"); city != "" {
 		filters.City = &city
 	}
 
-	// Даты
+	// Dates
 	if updatedAfter := query.Get("updated_after"); updatedAfter != "" {
 		filters.UpdatedAfter = &updatedAfter
 	}
@@ -373,7 +424,7 @@ func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 		filters.UpdatedBefore = &updatedBefore
 	}
 
-	// Сортировка
+	// Sorting
 	if sortBy := query.Get("sort_by"); sortBy != "" {
 		filters.SortBy = &sortBy
 	}
@@ -385,7 +436,7 @@ func (h *Handler) parseFilters(r *http.Request) (types.FilterParams, error) {
 	return filters, nil
 }
 
-// parsePagination парсит параметры пагинации
+// parsePagination parses pagination parameters from an HTTP request.
 func (h *Handler) parsePagination(r *http.Request) types.PaginationParams {
 	pagination := DefaultPagination()
 	query := r.URL.Query()
@@ -405,7 +456,7 @@ func (h *Handler) parsePagination(r *http.Request) types.PaginationParams {
 	return pagination
 }
 
-// buildPaginatedResponse строит ответ с пагинацией
+// buildPaginatedResponse builds a paginated response structure.
 func (h *Handler) buildPaginatedResponse(ads []types.AdResponse, totalCount int64, pagination types.PaginationParams, filters *types.FilterParams) types.PaginatedResponse {
 	pagination.CalculateOffset()
 
@@ -430,7 +481,7 @@ func (h *Handler) buildPaginatedResponse(ads []types.AdResponse, totalCount int6
 		paginationInfo.PreviousPage = &previousPage
 	}
 
-	// Вычисляем статистику по текущим результатам
+	// Calculate statistics for the current results
 	var stats *types.ResponseStats
 	if len(ads) > 0 {
 		stats = h.calculateResponseStats(ads)
@@ -444,7 +495,7 @@ func (h *Handler) buildPaginatedResponse(ads []types.AdResponse, totalCount int6
 	}
 }
 
-// calculateResponseStats вычисляет статистику по результатам
+// calculateResponseStats calculates statistics for a slice of ads.
 func (h *Handler) calculateResponseStats(ads []types.AdResponse) *types.ResponseStats {
 	if len(ads) == 0 {
 		return nil
@@ -497,7 +548,7 @@ func (h *Handler) calculateResponseStats(ads []types.AdResponse) *types.Response
 	}
 }
 
-// writeJSONResponse отправляет JSON ответ
+// writeJSONResponse sends a JSON response.
 func (h *Handler) writeJSONResponse(w http.ResponseWriter, status int, data interface{}) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
@@ -507,7 +558,7 @@ func (h *Handler) writeJSONResponse(w http.ResponseWriter, status int, data inte
 	}
 }
 
-// writeErrorResponse отправляет ответ с ошибкой
+// writeErrorResponse sends an error response.
 func (h *Handler) writeErrorResponse(w http.ResponseWriter, status int, error, message string) {
 	response := types.ErrorResponse{
 		Error:   error,
@@ -518,38 +569,38 @@ func (h *Handler) writeErrorResponse(w http.ResponseWriter, status int, error, m
 	h.writeJSONResponse(w, status, response)
 }
 
-// getCurrentTimestamp возвращает текущий timestamp
+// getCurrentTimestamp returns the current timestamp.
 func getCurrentTimestamp() int64 {
-	return 1704067200 // 2024-01-01 00:00:00 UTC (заглушка)
+	return 1704067200 // Placeholder: 2024-01-01 00:00:00 UTC
 }
 
-// stringPtr возвращает указатель на строку
+// stringPtr returns a pointer to a string.
 func stringPtr(s string) *string {
 	return &s
 }
 
-// Middleware для логирования запросов
+// LoggingMiddleware logs incoming HTTP requests.
 func LoggingMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := getCurrentTimestamp()
 
-		// Логируем запрос
+		// Log the request
 		fmt.Printf("[%s] %s %s\n",
-			"INFO", // уровень лога
+			"INFO", // Log level
 			r.Method,
 			r.URL.Path,
 		)
 
-		// Выполняем запрос
+		// Serve the request
 		next.ServeHTTP(w, r)
 
-		// Логируем время выполнения
+		// Log the execution time
 		duration := getCurrentTimestamp() - start
 		fmt.Printf("[%s] Request completed in %dms\n", "INFO", duration)
 	})
 }
 
-// Middleware для CORS
+// CORSMiddleware adds CORS headers to the response.
 func CORSMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")

@@ -1,18 +1,18 @@
-# rental-ad-parser
+# Rental Ad Parser
 
-Парсер объявлений о сдаче недвижимости в аренду с поддержкой сохранения в базу данных.
+A parser for real estate rental advertisements with support for saving to a database.
 
-## Возможности
+## Features
 
-- Парсинг объявлений с сайтов myhome.ge, ss.ge, avito
-- Многопоточная обработка страниц
-- Сохранение результатов в CSV файл
-- **Сохранение результатов в базу данных (SQLite/PostgreSQL)**
-- Дедупликация объявлений по ссылке
-- Утилиты для управления базой данных
-- Настраиваемая конфигурация
+- Parsing ads from myhome.ge, ss.ge, and avito
+- Multithreaded page processing
+- Saving results to a CSV file
+- **Saving results to a database (SQLite/PostgreSQL)**
+- Deduplication of ads by link
+- Database management utilities
+- Configurable settings
 
-## Установка
+## Installation
 
 ```bash
 git clone https://github.com/merlex/rental-ad-parser
@@ -20,82 +20,82 @@ cd rental-ad-parser
 go mod tidy
 ```
 
-## Быстрый старт
+## Quick Start
 
-### 1. Настройка конфигурации
+### 1. Configuration
 
-Скопируйте и отредактируйте файл конфигурации:
+Copy and edit the configuration file:
 
 ```bash
 cp config.yaml my-config.yaml
 ```
 
-Основные настройки в `config.yaml`:
+Main settings in `config.yaml`:
 
 ```yaml
-# URL для парсинга
+# URLs for parsing
 urls:
-  - "https://www.myhome.ge/ru/s/..."
-  - "https://home.ss.ge/ru/..."
+  - "https://www.myhome.ge/en/s/..."
+  - "https://home.ss.ge/en/..."
 
-# Количество страниц для обработки
+# Number of pages to process
 pages: 20
 
-# Файл для экспорта в CSV (опционально)
+# File for CSV export (optional)
 output_file: "apartments.csv"
 
-# Настройки базы данных
+# Database settings
 use_database: true
 database:
-  driver: "sqlite3"  # "sqlite3" или "postgres"
+  driver: "sqlite3"  # "sqlite3" or "postgres"
   database: "rental_ads.db"
 ```
 
-### 2. Запуск парсера
+### 2. Running the Parser
 
 ```bash
-# Использует config.yaml
+# Uses config.yaml
 go run ./cmd/parser
 
-# Или с другим конфигом
+# Or with a different config
 go run ./cmd/parser -config=my-config.yaml
 ```
 
-### 3. Просмотр результатов
+### 3. Viewing Results
 
 ```bash
-# Статистика по базе данных
+# Database statistics
 go run ./cmd/dbutil -action=stats
 
-# Список всех объявлений
+# List all ads
 go run ./cmd/dbutil -action=list
 
-# Экспорт в CSV
+# Export to CSV
 go run ./cmd/dbutil -action=export-csv -output=export.csv
 ```
 
-## Структура проекта
+## Project Structure
 
 ```
 ├── cmd/
-│   ├── parser/          # Основное приложение парсера
-│   ├── dbutil/          # Утилита управления БД
-│   └── test-db/         # Тестовый пример работы с БД
+│   ├── parser/          # Main parser application
+│   ├── dbutil/          # Database management utility
+│   └── test-db/         # Test example for database interaction
 ├── internal/
-│   ├── config/          # Загрузка конфигурации
-│   ├── fetcher/         # HTTP клиент
-│   ├── model/           # Модели данных
-│   ├── parser/          # Парсеры для разных сайтов
-│   └── storage/         # Работа с хранилищем (CSV, БД)
-├── config.yaml          # Пример конфигурации
-└── DATABASE.md          # Подробная документация по БД
+│   ├── config/          # Configuration loading
+│   ├── fetcher/         # HTTP client
+│   ├── model/           # Data models
+│   ├── parser/          # Parsers for different websites
+│   └── storage/         # Storage operations (CSV, DB)
+├── config.yaml          # Example configuration
+└── DATABASE.md          # Detailed database documentation
 ```
 
-## База данных
+## Database
 
-Поддерживаются SQLite и PostgreSQL. Подробности в [DATABASE.md](DATABASE.md).
+Supports SQLite and PostgreSQL. Details in [DATABASE.md](DATABASE.md).
 
-### SQLite (рекомендуется)
+### SQLite (recommended)
 
 ```yaml
 use_database: true
@@ -120,38 +120,38 @@ database:
 
 ## REST API
 
-Сервер предоставляет REST API для работы с объявлениями. API доступно по адресу `http://localhost:8080/api/v1`.
+The server provides a REST API for working with ads. The API is available at `http://localhost:8080/api/v1`.
 
-### Запуск API сервера
+### Starting the API Server
 
 ```bash
-# Запуск API сервера
+# Start the API server
 make api-server
 
-# Или напрямую
+# Or directly
 go run ./cmd/api-server
 ```
 
-### Доступные эндпоинты
+### Available Endpoints
 
-#### Получение списка объявлений
+#### Get a list of ads
 ```
 GET /api/v1/ads
 ```
 
-Параметры запроса:
-- `page` - номер страницы (по умолчанию 1)
-- `page_size` - количество записей на странице (по умолчанию 20)
-- `min_price` - минимальная цена
-- `max_price` - максимальная цена
-- `min_square` - минимальная площадь
-- `max_square` - максимальная площадь
-- `rooms` - количество комнат (можно указать несколько через запятую)
-- `source` - источник объявления (myhome, ss, avito)
-- `sort_by` - поле для сортировки (price, square, created_at)
-- `sort_order` - порядок сортировки (asc, desc)
+Request parameters:
+- `page` - page number (default 1)
+- `page_size` - number of records per page (default 20)
+- `min_price` - minimum price
+- `max_price` - maximum price
+- `min_square` - minimum square footage
+- `max_square` - maximum square footage
+- `rooms` - number of rooms (multiple can be specified, comma-separated)
+- `source` - ad source (myhome, ss, avito)
+- `sort_by` - sorting field (price, square, created_at)
+- `sort_order` - sorting order (asc, desc)
 
-Пример ответа:
+Example response:
 ```json
 {
   "success": true,
@@ -159,13 +159,13 @@ GET /api/v1/ads
     "items": [
       {
         "id": 1,
-        "title": "2-комнатная квартира",
+        "title": "2-room apartment",
         "price": 1200,
         "square": 65,
         "rooms": 2,
-        "address": "Тбилиси, Ваке",
+        "address": "Tbilisi, Vake",
         "source": "myhome",
-        "link": "https://www.myhome.ge/ru/...",
+        "link": "https://www.myhome.ge/en/...",
         "created_at": "2025-07-25T10:00:00Z"
       }
     ],
@@ -189,84 +189,84 @@ GET /api/v1/ads
 }
 ```
 
-#### Получение объявления по ID
+#### Get an ad by ID
 ```
 GET /api/v1/ads/{id}
 ```
 
-#### Поиск объявлений
+#### Search for ads
 ```
 GET /api/v1/ads/search
 POST /api/v1/ads/search
 ```
 
-Поддерживает те же параметры, что и `GET /api/v1/ads`, но позволяет передавать JSON в теле запроса.
+Supports the same parameters as `GET /api/v1/ads`, but allows passing JSON in the request body.
 
-#### Получение статистики
+#### Get statistics
 ```
 GET /api/v1/stats
 ```
 
-Возвращает общую статистику по всем объявлениям в базе.
+Returns general statistics for all ads in the database.
 
-#### Проверка работоспособности
+#### Health check
 ```
 GET /api/v1/health
 ```
 
-Возвращает статус работы API.
+Returns the API's operational status.
 
-#### Документация API
+#### API Documentation
 ```
 GET /api/v1/docs
 ```
 
-Возвращает документацию по API в формате OpenAPI.
+Returns API documentation in OpenAPI format.
 
-### Аутентификация
+### Authentication
 
-Доступ к API защищен ключом. Передавайте ваш ключ в заголовке `X-API-Key`.
+API access is protected by a key. Pass your key in the `X-API-Key` header.
 
 ```bash
 curl -H "X-API-Key: your-secret-api-key" http://localhost:8080/api/v1/ads
 ```
 
-### Обработка ошибок
+### Error Handling
 
-В случае ошибки API возвращает JSON в формате:
+In case of an error, the API returns JSON in the following format:
 ```json
 {
   "success": false,
   "error": {
     "code": "error_code",
-    "message": "Описание ошибки"
+    "message": "Error description"
   },
   "timestamp": 1688203200
 }
 ```
 
-## Использование
+## Usage
 
-### Парсинг с сохранением в БД
+### Parsing with database saving
 
 ```bash
 go run ./cmd/parser
 ```
 
-### Управление базой данных
+### Database Management
 
 ```bash
-# Показать статистику
+# Show statistics
 go run ./cmd/dbutil -action=stats
 
-# Показать все объявления
+# Show all ads
 go run ./cmd/dbutil -action=list
 
-# Экспорт в CSV
+# Export to CSV
 go run ./cmd/dbutil -action=export-csv -output=export.csv
 ```
 
-### Программное использование
+### Programmatic Usage
 
 ```go
 package main
@@ -277,7 +277,7 @@ import (
 )
 
 func main() {
-    // Подключение к БД
+    // Connect to the DB
     config := storage.DBConfig{
         Driver:   "sqlite3",
         Database: "rental_ads.db",
@@ -289,13 +289,13 @@ func main() {
     }
     defer db.Close()
     
-    // Получение всех объявлений
+    // Get all ads
     ads, err := db.GetAllAds()
     if err != nil {
         panic(err)
     }
     
-    // Поиск по ссылке
+    // Search by link
     ad, err := db.GetAdByLink("https://example.com/ad1")
     if err != nil {
         panic(err)
@@ -303,97 +303,97 @@ func main() {
 }
 ```
 
-## Тестирование
+## Testing
 
 ```bash
-# Запуск всех тестов
+# Run all tests
 go test ./...
 
-# Тесты работы с БД
+# Tests for database interaction
 go test ./internal/storage -v
 
-# Пример работы с БД
+# Example of database interaction
 go run ./cmd/test-db
 ```
 
-## Модель данных
+## Data Model
 
 ```go
 type Ad struct {
-    Link    string // Ссылка на объявление
-    Title   string // Заголовок объявления
-    Address string // Адрес
-    Price   int    // Цена
-    Square  int    // Площадь
-    Floor   int    // Этаж
-    Updated string // Дата обновления
+    Link    string // Link to the ad
+    Title   string // Ad title
+    Address string // Address
+    Price   int    // Price
+    Square  int    // Square footage
+    Floor   int    // Floor
+    Updated string // Last updated date
 }
 ```
 
-## Поддерживаемые сайты
+## Supported Websites
 
-- **myhome.ge** - парсинг объявлений о сдаче квартир
-- **ss.ge** - парсинг объявлений о недвижимости
-- **avito** - базовая поддержка (требует доработки)
+- **myhome.ge** - parsing apartment rental ads
+- **ss.ge** - parsing real estate ads
+- **avito** - basic support (requires improvement)
 
-## Конфигурация
+## Configuration
 
-Полный пример `config.yaml`:
+Full `config.yaml` example:
 
 ```yaml
-# URL для парсинга
+# URLs for parsing
 urls:
-  - "https://www.myhome.ge/ru/s/qiravdeba-bina-Batumshi/..."
-  - "https://home.ss.ge/ru/недвижимость/..."
+  - "https://www.myhome.ge/en/s/rent-apartment-Batumi/..."
+  - "https://home.ss.ge/en/real-estate/..."
 
-# Количество страниц
+# Number of pages
 pages: 20
 
-# Файл для экспорта в CSV (если нужен)
+# File for CSV export (if needed)
 output_file: "apartments.csv"
 
-# Таймаут запросов (секунды)
+# Request timeout (seconds)
 request_timeout: 30
 
-# User-Agent для запросов
+# User-Agent for requests
 user_agent: "Mozilla/5.0 ..."
 
-# Настройки базы данных
+# Database settings
 use_database: true
 database:
   driver: "sqlite3"
-  host: "localhost"      # для PostgreSQL
-  port: 5432            # для PostgreSQL
-  user: "user"          # для PostgreSQL
-  password: "password"   # для PostgreSQL
+  host: "localhost"      # for PostgreSQL
+  port: 5432            # for PostgreSQL
+  user: "user"          # for PostgreSQL
+  password: "password"   # for PostgreSQL
   database: "rental_ads.db"
-  sslmode: "disable"    # для PostgreSQL
+  sslmode: "disable"    # for PostgreSQL
 ```
 
-## Производительность
+## Performance
 
-- **SQLite**: подходит для до 100,000 объявлений
-- **PostgreSQL**: для больших объемов и высокой нагрузки
-- **Многопоточность**: параллельная обработка страниц
-- **Дедупликация**: автоматическое избежание дублей по ссылке
+- **SQLite**: suitable for up to 100,000 ads
+- **PostgreSQL**: for large volumes and high load
+- **Multithreading**: parallel page processing
+- **Deduplication**: automatic avoidance of duplicates by link
 
-## Лицензия
+## License
 
-MIT License - см. [LICENSE](LICENSE)
+MIT License - see [LICENSE](LICENSE)
 
-## Вклад в проект
+## Contributing
 
-1. Fork проекта
-2. Создайте feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit изменения (`git commit -m 'Add amazing feature'`)
-4. Push в branch (`git push origin feature/amazing-feature`)
-5. Откройте Pull Request
+1. Fork the project
+2. Create a feature branch (`git checkout -b feature/amazing-feature`)
+3. Commit your changes (`git commit -m 'Add amazing feature'`)
+4. Push to the branch (`git push origin feature/amazing-feature`)
+5. Open a Pull Request
 
 ## TODO
 
-- [ ] Поддержка новых сайтов
-- [ ] Веб-интерфейс для просмотра данных
-- [ ] API для доступа к данным
-- [ ] Автоматические миграции БД
-- [ ] Docker контейнер
-- [ ] Мониторинг и алерты
+- [ ] Support for new websites
+- [ ] Web interface for data viewing
+- [ ] API for data access
+- [ ] Automatic DB migrations
+- [ ] Docker container
+- [ ] Monitoring and alerts

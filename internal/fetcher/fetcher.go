@@ -10,13 +10,21 @@ import (
 	"time"
 )
 
-// Fetcher инкапсулирует http.Client с настройками
+// Fetcher encapsulates an http.Client with custom settings.
+// It is used to fetch web pages.
 type Fetcher struct {
 	client    *http.Client
 	userAgent string
 }
 
-// NewFetcher создает новый Fetcher с таймаутом и user-agent
+// NewFetcher creates a new Fetcher with a specified timeout and user-agent.
+//
+// Parameters:
+//   - timeout: The timeout for HTTP requests.
+//   - userAgent: The User-Agent string to use for requests.
+//
+// Returns:
+//   - A pointer to the newly created Fetcher.
 func NewFetcher(timeout time.Duration, userAgent string) *Fetcher {
 	jar, err := cookiejar.New(nil)
 	if err != nil {
@@ -31,7 +39,15 @@ func NewFetcher(timeout time.Duration, userAgent string) *Fetcher {
 	}
 }
 
-// FetchURL выполняет GET-запрос с контекстом и возвращает io.Reader
+// FetchURL performs a GET request with a context and returns the response body as an io.Reader.
+//
+// Parameters:
+//   - ctx: The context for the request.
+//   - url: The URL to fetch.
+//
+// Returns:
+//   - An io.Reader for the response body.
+//   - An error if the request fails or the status code is not 200.
 func (f *Fetcher) FetchURL(ctx context.Context, url string) (io.Reader, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {

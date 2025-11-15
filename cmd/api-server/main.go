@@ -18,6 +18,8 @@ import (
 	"github.com/rs/cors"
 )
 
+// main is the entry point for the API server.
+// It initializes the configuration, database connection, and HTTP server.
 func main() {
 	var (
 		configPath = flag.String("config", "config.yaml", "Path to config file")
@@ -30,7 +32,7 @@ func main() {
 	log.Printf("Config file: %s", *configPath)
 	log.Printf("Server will run on %s:%s", *host, *port)
 
-	// Загружаем конфигурацию
+	// Load configuration
 	cfg, err := config.LoadConfig(*configPath)
 	if err != nil {
 		log.Fatalf("Failed to load config: %v", err)
@@ -40,7 +42,7 @@ func main() {
 		log.Fatal("Database must be enabled to run API server. Set 'use_database: true' in config.")
 	}
 
-	// Подключаемся к базе данных
+	// Connect to the database
 	log.Printf("Connecting to %s database...", cfg.Database.Driver)
 	db, err := storage.NewDatabase(cfg.Database)
 	if err != nil {
@@ -50,18 +52,18 @@ func main() {
 
 	log.Println("Database connected successfully!")
 
-	// Создаем обработчик API
+	// Create API handler
 	handler := api.NewHandler(db, cfg.APIServer.APIKey, cfg.APIServer.JWTSecret)
 
-	// Настраиваем маршруты
+	// Set up routes
 	router := handler.SetupRoutes()
 
-	// Добавляем middleware для логирования
+	// Add logging middleware
 	router.Use(api.LoggingMiddleware)
 
-	// Настраиваем CORS
+	// Configure CORS
 	c := cors.New(cors.Options{
-		AllowedOrigins: []string{"*"}, // В продакшене укажите конкретные домены
+		AllowedOrigins: []string{"*"}, // Use specific domains in production
 		AllowedMethods: []string{
 			http.MethodGet,
 			http.MethodPost,
@@ -80,13 +82,13 @@ func main() {
 		MaxAge:           300,
 	})
 
-	// Добавляем статические маршруты
+	// Add static routes
 	addStaticRoutes(router)
 
-	// Применяем CORS middleware
+	// Apply CORS middleware
 	corsHandler := c.Handler(router)
 
-	// Создаем HTTP сервер
+	// Create HTTP server
 	server := &http.Server{
 		Addr:         fmt.Sprintf("%s:%s", *host, *port),
 		Handler:      corsHandler,
@@ -95,7 +97,7 @@ func main() {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	// Запускаем сервер в горутине
+	// Start the server in a goroutine
 	go func() {
 		log.Printf("🚀 API Server started on http://%s:%s", *host, *port)
 		log.Printf("📖 API Documentation: http://%s:%s/api/v1/docs", *host, *port)
@@ -108,13 +110,14 @@ func main() {
 		}
 	}()
 
-	// Ожидаем сигнал завершения
+	// Wait for a shutdown signal
 	waitForShutdown(server)
 }
 
-// addStaticRoutes добавляет статические маршруты
+// addStaticRoutes adds static routes to the router.
+// This includes the main page with API information and a favicon handler.
 func addStaticRoutes(router *mux.Router) {
-	// Главная страница с информацией об API
+	// Main page with API information
 	router.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		html := `
 <!DOCTYPE html>
@@ -138,64 +141,64 @@ func addStaticRoutes(router *mux.Router) {
 <body>
     <div class="container">
         <h1>🏠 Rental Ad Parser API</h1>
-        <p>REST API для получения данных об объявлениях аренды недвижимости</p>
+        <p>REST API for retrieving data about rental advertisements</p>
 
         <div class="stats">
             <div class="stat-card">
-                <h3>📖 Документация</h3>
+                <h3>📖 Documentation</h3>
                 <a href="/api/v1/docs" class="link">API Docs</a>
             </div>
             <div class="stat-card">
-                <h3>💚 Статус</h3>
+                <h3>💚 Status</h3>
                 <a href="/api/v1/health" class="link">Health Check</a>
             </div>
             <div class="stat-card">
-                <h3>📊 Статистика</h3>
+                <h3>📊 Statistics</h3>
                 <a href="/api/v1/stats" class="link">Database Stats</a>
             </div>
         </div>
 
-        <h2>📍 Основные эндпоинты</h2>
+        <h2>📍 Main Endpoints</h2>
 
         <div class="endpoint">
             <div><span class="method">GET</span> <code>/api/v1/ads</code></div>
-            <p>Получить список объявлений с фильтрацией и пагинацией</p>
-            <p><strong>Примеры:</strong></p>
+            <p>Get a list of ads with filtering and pagination</p>
+            <p><strong>Examples:</strong></p>
             <ul>
-                <li><a href="/api/v1/ads" class="link">/api/v1/ads</a> - все объявления</li>
-                <li><a href="/api/v1/ads?min_price=500&max_price=1000" class="link">/api/v1/ads?min_price=500&max_price=1000</a> - цена от 500 до 1000</li>
-                <li><a href="/api/v1/ads?city=Батуми&sort_by=price" class="link">/api/v1/ads?city=Батуми&sort_by=price</a> - квартиры в Батуми, сортировка по цене</li>
+                <li><a href="/api/v1/ads" class="link">/api/v1/ads</a> - all ads</li>
+                <li><a href="/api/v1/ads?min_price=500&max_price=1000" class="link">/api/v1/ads?min_price=500&max_price=1000</a> - price from 500 to 1000</li>
+                <li><a href="/api/v1/ads?city=Batumi&sort_by=price" class="link">/api/v1/ads?city=Batumi&sort_by=price</a> - apartments in Batumi, sorted by price</li>
             </ul>
         </div>
 
         <div class="endpoint">
             <div><span class="method">GET</span> <code>/api/v1/ads/search</code></div>
-            <p>Поиск объявлений по тексту</p>
-            <p><strong>Пример:</strong> <a href="/api/v1/ads/search?q=центр" class="link">/api/v1/ads/search?q=центр</a></p>
+            <p>Search for ads by text</p>
+            <p><strong>Example:</strong> <a href="/api/v1/ads/search?q=center" class="link">/api/v1/ads/search?q=center</a></p>
         </div>
 
         <div class="endpoint">
             <div><span class="method">GET</span> <code>/api/v1/ads/{id}</code></div>
-            <p>Получить конкретное объявление по ID</p>
+            <p>Get a specific ad by ID</p>
         </div>
 
-        <h2>🔧 Параметры фильтрации</h2>
+        <h2>🔧 Filter Parameters</h2>
         <ul>
-            <li><code>min_price, max_price</code> - диапазон цен</li>
-            <li><code>min_square, max_square</code> - диапазон площади</li>
-            <li><code>min_floor, max_floor</code> - диапазон этажей</li>
-            <li><code>search</code> - поиск по тексту в названии и адресе</li>
-            <li><code>city</code> - фильтр по городу</li>
-            <li><code>sort_by</code> - сортировка (price, square, floor, updated, created_at)</li>
-            <li><code>sort_order</code> - порядок сортировки (asc, desc)</li>
-            <li><code>page, page_size</code> - пагинация</li>
+            <li><code>min_price, max_price</code> - price range</li>
+            <li><code>min_square, max_square</code> - square footage range</li>
+            <li><code>min_floor, max_floor</code> - floor range</li>
+            <li><code>search</code> - text search in title and address</li>
+            <li><code>city</code> - filter by city</li>
+            <li><code>sort_by</code> - sorting (price, square, floor, updated, created_at)</li>
+            <li><code>sort_order</code> - sort order (asc, desc)</li>
+            <li><code>page, page_size</code> - pagination</li>
         </ul>
 
-        <h2>📝 Формат ответа</h2>
-        <p>Все ответы возвращаются в формате JSON. Список объявлений включает информацию о пагинации и статистику.</p>
+        <h2>📝 Response Format</h2>
+        <p>All responses are returned in JSON format. The list of ads includes pagination information and statistics.</p>
 
-        <p><strong>Версия API:</strong> v1.0.0</p>
-        <p><strong>Документация:</strong> <a href="/api/v1/docs" class="link">Подробная документация</a></p>
+        <p><strong>API Version:</strong> v1.0.0</p>
+        <p><strong>Documentation:</strong> <a href="/api/v1/docs" class="link">Detailed Documentation</a></p>
     </div>
 </body>
 </html>`
@@ -205,33 +208,33 @@ func addStaticRoutes(router *mux.Router) {
 		w.Write([]byte(html))
 	}).Methods("GET")
 
-	// Favicon (чтобы избежать 404 ошибок)
+	// Favicon (to avoid 404 errors)
 	router.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}).Methods("GET")
 }
 
-// waitForShutdown ожидает сигнал завершения и gracefully останавливает сервер
+// waitForShutdown waits for a shutdown signal and gracefully stops the server.
 func waitForShutdown(server *http.Server) {
-	// Создаем канал для получения сигналов ОС
+	// Create a channel to receive OS signals
 	sigChan := make(chan os.Signal, 1)
 
-	// Регистрируем канал для получения SIGINT и SIGTERM
+	// Register the channel to receive SIGINT and SIGTERM
 	signal.Notify(sigChan, syscall.SIGINT, syscall.SIGTERM)
 
-	// Блокируемся до получения сигнала
+	// Block until a signal is received
 	sig := <-sigChan
 	log.Printf("Received signal: %v. Starting graceful shutdown...", sig)
 
-	// Создаем контекст с таймаутом для graceful shutdown
+	// Create a context with a timeout for graceful shutdown
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	// Пытаемся gracefully остановить сервер
+	// Attempt to gracefully shut down the server
 	if err := server.Shutdown(ctx); err != nil {
 		log.Printf("Failed to gracefully shutdown server: %v", err)
 
-		// Если graceful shutdown не удался, принудительно закрываем
+		// If graceful shutdown fails, force close the server
 		if err := server.Close(); err != nil {
 			log.Printf("Failed to close server: %v", err)
 		}

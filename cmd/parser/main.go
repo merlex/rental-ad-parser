@@ -16,6 +16,14 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/storage"
 )
 
+// selectParser returns the appropriate parser for a given URL.
+// It checks the URL for known domains and returns the corresponding parser.
+//
+// Parameters:
+//   - url: The URL to select a parser for.
+//
+// Returns:
+//   - An implementation of the parser.AdParser interface, or nil if no parser is found.
 func selectParser(url string) parser.AdParser {
 	if strings.Contains(url, "myhome.ge") {
 		return &parser.MyHomeParser{}
@@ -29,6 +37,9 @@ func selectParser(url string) parser.AdParser {
 	return nil
 }
 
+// main is the entry point for the parser application.
+// It loads the configuration, fetches and parses ads from the specified URLs,
+// and saves the results to a database and/or CSV file.
 func main() {
 	log.Println("Starting parser...")
 
@@ -61,7 +72,6 @@ func main() {
 					return
 				}
 				adCh <- ads
-				// Можно добавить time.Sleep(2 * time.Second) если нужно ограничить скорость
 			}(url, baseUrl, i)
 		}
 	}
@@ -75,7 +85,6 @@ func main() {
 		allAds = append(allAds, ads...)
 	}
 
-	// Сохранение в базу данных, если включено
 	if cfg.UseDatabase {
 		db, err := storage.NewDatabase(cfg.Database)
 		if err != nil {
@@ -90,7 +99,6 @@ func main() {
 		log.Printf("Saved %d ads to database", len(allAds))
 	}
 
-	// Сохранение в CSV файл (опционально, если указан output_file)
 	if cfg.OutputFile != "" {
 		err = storage.WriteAdsToCSV(cfg.OutputFile, allAds)
 		if err != nil {
