@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"strconv"
 	"strings"
@@ -31,9 +32,14 @@ func selectParser(url string) parser.AdParser {
 }
 
 func main() {
-	log.Println("Starting parser...")
+	var configPath = flag.String("config", "config.yaml", "Path to config file")
+	flag.Parse()
 
-	cfg, err := config.LoadConfig("config.yaml")
+	log.Printf("Starting Rental Ad Parser...")
+	log.Printf("Config file: %s", *configPath)
+
+	// Загружаем конфигурацию
+	cfg, err := config.LoadConfig(*configPath)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}

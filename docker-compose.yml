@@ -1,0 +1,26 @@
+services:
+  api-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      - postgres
+    volumes:
+      - ./config-postgres.yaml:/config.yaml
+    command: ["/api-server", "-config=/config.yaml"]
+
+  postgres:
+    image: postgres:18-alpine
+    ports:
+      - "5434:5432"
+    environment:
+      - POSTGRES_USER=rental_parser
+      - POSTGRES_PASSWORD=secure_password_123
+      - POSTGRES_DB=rental_ads_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:

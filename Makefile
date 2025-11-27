@@ -22,6 +22,10 @@ help:
 	@echo "  deps            - Update dependencies"
 	@echo "  demo            - Run database demo"
 	@echo "  telegram-notify - Send latest 10 ads to Telegram"
+	@echo "  docker-up       - Start services with Docker Compose"
+	@echo "  docker-down     - Stop services with Docker Compose"
+	@echo "  docker-logs     - Follow Docker logs"
+	@echo "  docker-ps       - Show Docker container status"
 
 # Build targets
 build:
@@ -143,6 +147,23 @@ docker-build:
 docker-run:
 	@echo "Running in Docker..."
 	@docker run --rm -v $(PWD):/data rental-ad-parser
+
+# Docker Compose targets
+docker-up:
+	@echo "Starting services with Docker Compose..."
+	@docker-compose up --build -d
+
+docker-down:
+	@echo "Stopping services with Docker Compose..."
+	@docker-compose down
+
+docker-logs:
+	@echo "Following logs..."
+	@docker-compose logs -f
+
+docker-ps:
+	@echo "Container status:"
+	@docker-compose ps
 
 # Linting and formatting
 fmt:

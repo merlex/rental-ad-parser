@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -39,6 +40,9 @@ func main() {
 	if !cfg.UseDatabase {
 		log.Fatal("Database must be enabled to run API server. Set 'use_database: true' in config.")
 	}
+
+	// Переопределяем конфигурацию из переменных окружения (для Docker)
+	overrideConfigWithEnv(cfg)
 
 	// Подключаемся к базе данных
 	log.Printf("Connecting to %s database...", cfg.Database.Driver)
@@ -238,4 +242,25 @@ func waitForShutdown(server *http.Server) {
 	}
 
 	log.Println("✅ Server stopped successfully")
+}
+
+// overrideConfigWithEnv переопределяет конфигурацию базы данных значениями из переменных окружения.
+func overrideConfigWithEnv(cfg *config.Config) {
+	if host := os.Getenv("DB_HOST"); host != "" {
+		cfg.Database.Host = host
+	}
+	if portStr := os.Getenv("DB_PORT"); portStr != "" {
+		if port, err := strconv.Atoi(portStr); err == nil {
+			cfg.Database.Port = port
+		}
+	}
+	if user := os.Getenv("DB_USER"); user != "" {
+		cfg.Database.User = user
+	}
+	if password := os.Getenv("DB_PASSWORD"); password != "" {
+		cfg.Database.Password = password
+	}
+	if dbName := os.Getenv("DB_NAME"); dbName != "" {
+		cfg.Database.Database = dbName
+	}
 }
