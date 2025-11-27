@@ -139,33 +139,17 @@ func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Получаем объявление с фильтром по ID (через лимит 1)
-	filters := types.FilterParams{
-		SortBy: stringPtr("id"),
-	}
-	pagination := types.PaginationParams{Page: 1, PageSize: 1}
-
-	ads, _, err := h.db.GetAdsWithFilters(filters, pagination)
+	ad, err := h.db.GetAdByID(id)
 	if err != nil {
-		h.writeErrorResponse(w, http.StatusInternalServerError, "Database error", err.Error())
-		return
-	}
-
-	// Ищем объявление с нужным ID
-	var foundAd *types.AdResponse
-	for _, ad := range ads {
-		if ad.ID == id {
-			foundAd = &ad
-			break
+		if err == storage.ErrNotFound {
+			h.writeErrorResponse(w, http.StatusNotFound, "Ad not found", fmt.Sprintf("Ad with ID %d not found", id))
+		} else {
+			h.writeErrorResponse(w, http.StatusInternalServerError, "Database error", err.Error())
 		}
-	}
-
-	if foundAd == nil {
-		h.writeErrorResponse(w, http.StatusNotFound, "Ad not found", fmt.Sprintf("Ad with ID %d not found", id))
 		return
 	}
 
-	h.writeJSONResponse(w, http.StatusOK, foundAd)
+	h.writeJSONResponse(w, http.StatusOK, ad)
 }
 
 // SearchAds выполняет поиск объявлений

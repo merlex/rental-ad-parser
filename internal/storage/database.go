@@ -23,6 +23,7 @@ var (
 type Database interface {
 	SaveAds(ads []model.Ad) error
 	GetAdByLink(link string) (*model.Ad, error)
+	GetAdByID(id int64) (*types.AdResponse, error)
 	GetAllAds() ([]model.Ad, error)
 	GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error)
 	GetStats() (*types.StatsResponse, error)
@@ -788,4 +789,62 @@ func (s *SQLiteDB) GetLatestAds(limit int) ([]model.Ad, error) {
 	}
 
 	return ads, rows.Err()
+}
+
+// GetAdByID получает объявление по ID из PostgreSQL
+func (p *PostgreSQLDB) GetAdByID(id int64) (*types.AdResponse, error) {
+	query := `
+		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
+		FROM rental_ads
+		WHERE id = $1`
+
+	var ad types.AdResponse
+	err := p.db.QueryRow(query, id).Scan(
+		&ad.ID, &ad.Link, &ad.Title, &ad.Address,
+		&ad.Price, &ad.Square, &ad.Floor, &ad.Updated,
+		&ad.CreatedAt, &ad.UpdatedAt,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	// Вычисляем цену за квадратный метр
+	if ad.Square > 0 {
+		pricePerSquare := float64(ad.Price) / float64(ad.Square)
+		ad.PricePerSquare = &pricePerSquare
+	}
+
+	return &ad, nil
+}
+
+// GetAdByID получает объявление по ID из SQLite
+func (s *SQLiteDB) GetAdByID(id int64) (*types.AdResponse, error) {
+	query := `
+		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
+		FROM rental_ads
+		WHERE id = ?`
+
+	var ad types.AdResponse
+	err := s.db.QueryRow(query, id).Scan(
+		&ad.ID, &ad.Link, &ad.Title, &ad.Address,
+		&ad.Price, &ad.Square, &ad.Floor, &ad.Updated,
+		&ad.CreatedAt, &ad.UpdatedAt,
+	)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, ErrNotFound
+		}
+		return nil, err
+	}
+
+	// Вычисляем цену за квадратный метр
+	if ad.Square > 0 {
+		pricePerSquare := float64(ad.Price) / float64(ad.Square)
+		ad.PricePerSquare = &pricePerSquare
+	}
+
+	return &ad, nil
 }
