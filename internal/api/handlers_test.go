@@ -31,7 +31,23 @@ func (m *MockDatabase) GetAdByLink(link string) (*model.Ad, error) {
 	return nil, m.err
 }
 
+func (m *MockDatabase) GetAdByID(id int64) (*types.AdResponse, error) {
+	if m.err != nil {
+		return nil, m.err
+	}
+	for _, ad := range m.ads {
+		if ad.ID == id {
+			return &ad, nil
+		}
+	}
+	return nil, storage.ErrNotFound
+}
+
 func (m *MockDatabase) GetAllAds() ([]model.Ad, error) {
+	return nil, m.err
+}
+
+func (m *MockDatabase) GetLatestAds(limit int) ([]model.Ad, error) {
 	return nil, m.err
 }
 
@@ -263,6 +279,51 @@ func TestGetAdsWithFilters(t *testing.T) {
 
 	if response.Data[0].Price < 600 {
 		t.Errorf("Expected price >= 600, got %d", response.Data[0].Price)
+	}
+}
+
+func TestGetAdByID(t *testing.T) {
+	// Подготовка
+	testAds := createTestAds()
+	mockDB := &MockDatabase{ads: testAds}
+	handler := api.NewHandler(mockDB, "secret-key", "jwt-secret")
+	router := handler.SetupRoutes()
+
+	// Тест успешного получения объявления
+	req, err := http.NewRequest("GET", "/api/v1/ads/1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-API-Key", "secret-key")
+
+	rr := httptest.NewRecorder()
+	router.ServeHTTP(rr, req)
+
+	if status := rr.Code; status != http.StatusOK {
+		t.Errorf("Expected status code %d, got %d", http.StatusOK, status)
+	}
+
+	var response types.AdResponse
+	if err := json.Unmarshal(rr.Body.Bytes(), &response); err != nil {
+		t.Fatalf("Failed to unmarshal response: %v", err)
+	}
+
+	if response.ID != 1 {
+		t.Errorf("Expected ad with ID 1, got %d", response.ID)
+	}
+
+	// Тест получения несуществующего объявления
+	req, err = http.NewRequest("GET", "/api/v1/ads/999", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-API-Key", "secret-key")
+
+	rr = httptest.NewRecorder()
+	router.ServeHTTP(rr, req)
+
+	if status := rr.Code; status != http.StatusNotFound {
+		t.Errorf("Expected status code %d, got %d", http.StatusNotFound, status)
 	}
 }
 

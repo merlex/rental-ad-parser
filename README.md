@@ -393,7 +393,36 @@ MIT License - see [LICENSE](LICENSE)
 
 - [ ] Support for new websites
 - [ ] Web interface for data viewing
-- [ ] API for data access
+- [x] API for data access
 - [ ] Automatic DB migrations
-- [ ] Docker container
+- [x] Docker container
 - [ ] Monitoring and alerts
+
+## Docker
+
+Проект можно запустить с помощью Docker и Docker Compose.
+
+### Быстрый старт с Docker
+
+1.  **Сборка и запуск контейнеров**:
+
+    ```bash
+    docker-compose up --build
+    ```
+
+    Эта команда соберет образ для `api-server`, запустит контейнеры `api-server` и `postgres`, и подключит их к одной сети.
+
+2.  **Проверка работы**:
+
+    -   API сервер будет доступен по адресу `http://localhost:8080`.
+    -   База данных PostgreSQL будет доступна по порту `5432`.
+
+3.  **Остановка контейнеров**:
+
+    ```bash
+    docker-compose down
+    ```
+
+### Конфигурация
+
+Конфигурация для Docker Compose находится в файле `docker-compose.yml`. Переменные окружения для подключения к базе данных передаются в `api-server` из этого файла.

@@ -18,6 +18,14 @@ type Config struct {
 	Database       dbconfig.DBConfig `yaml:"database"`
 	UseDatabase    bool              `yaml:"use_database"`
 	APIServer      APIServerConfig   `yaml:"api_server"`
+	Telegram       TelegramConfig    `yaml:"telegram"`
+}
+
+// TelegramConfig настройки для Telegram уведомлений
+type TelegramConfig struct {
+	Enabled   bool   `yaml:"enabled"`
+	BotToken  string `yaml:"bot_token"`
+	ChannelID string `yaml:"channel_id"`
 }
 
 // APIServerConfig holds the configuration for the API server.

@@ -193,14 +193,10 @@ func (h *Handler) GetAdByID(w http.ResponseWriter, r *http.Request) {
 			foundAd = &ad
 			break
 		}
-	}
-
-	if foundAd == nil {
-		h.writeErrorResponse(w, http.StatusNotFound, "Ad not found", fmt.Sprintf("Ad with ID %d not found", id))
 		return
 	}
 
-	h.writeJSONResponse(w, http.StatusOK, foundAd)
+	h.writeJSONResponse(w, http.StatusOK, ad)
 }
 
 // SearchAds performs a search for rental ads.

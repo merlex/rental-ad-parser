@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"flag"
 	"log"
 	"strconv"
 	"strings"
@@ -12,6 +13,7 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/config"
 	"github.com/merlex/rental-ad-parser/internal/fetcher"
 	"github.com/merlex/rental-ad-parser/internal/model"
+	"github.com/merlex/rental-ad-parser/internal/notifier"
 	"github.com/merlex/rental-ad-parser/internal/parser"
 	"github.com/merlex/rental-ad-parser/internal/storage"
 )
@@ -41,9 +43,14 @@ func selectParser(url string) parser.AdParser {
 // It loads the configuration, fetches and parses ads from the specified URLs,
 // and saves the results to a database and/or CSV file.
 func main() {
-	log.Println("Starting parser...")
+	var configPath = flag.String("config", "config.yaml", "Path to config file")
+	flag.Parse()
 
-	cfg, err := config.LoadConfig("config.yaml")
+	log.Printf("Starting Rental Ad Parser...")
+	log.Printf("Config file: %s", *configPath)
+
+	// Загружаем конфигурацию
+	cfg, err := config.LoadConfig(*configPath)
 	if err != nil {
 		log.Fatalf("failed to load config: %v", err)
 	}
@@ -54,6 +61,16 @@ func main() {
 
 	adCh := make(chan []model.Ad, 10)
 	var wg sync.WaitGroup
+
+	var tgNotifier *notifier.TelegramNotifier
+	if cfg.Telegram.Enabled {
+		var err error
+		tgNotifier, err = notifier.NewTelegramNotifier(cfg.Telegram.BotToken, cfg.Telegram.ChannelID)
+		if err != nil {
+			log.Printf("failed to initialize Telegram notifier: %v", err)
+			tgNotifier = nil // Disable notifier if initialization fails
+		}
+	}
 
 	for _, baseUrl := range cfg.Urls {
 		parserImpl := selectParser(baseUrl)
@@ -97,6 +114,32 @@ func main() {
 			log.Fatalf("failed to save ads to database: %v", err)
 		}
 		log.Printf("Saved %d ads to database", len(allAds))
+
+		if tgNotifier != nil {
+			// Получаем последние 10 объявлений из базы данных
+			latestAds, err := db.GetLatestAds(10)
+			if err != nil {
+				log.Printf("failed to get latest ads from database for Telegram: %v", err)
+			} else {
+				log.Printf("Sending %d latest ads to Telegram...", len(latestAds))
+				err = tgNotifier.SendAds(latestAds)
+				if err != nil {
+					log.Printf("failed to send ads to Telegram: %v", err)
+				}
+			}
+		}
+	} else if tgNotifier != nil && len(allAds) > 0 {
+		// Если база данных не используется, но Telegram включен, отправляем все спаршенные объявления (до 10)
+		numToSend := 10
+		if len(allAds) < numToSend {
+			numToSend = len(allAds)
+		}
+		latestParsedAds := allAds[len(allAds)-numToSend:] // Берем последние 'numToSend' из спаршенных
+		log.Printf("Sending %d latest parsed ads to Telegram (database not used)...", len(latestParsedAds))
+		err = tgNotifier.SendAds(latestParsedAds)
+		if err != nil {
+			log.Printf("failed to send ads to Telegram: %v", err)
+		}
 	}
 
 	if cfg.OutputFile != "" {

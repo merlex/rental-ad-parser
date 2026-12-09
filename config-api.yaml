@@ -13,13 +13,13 @@ user_agent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 
 # Настройки базы данных
 use_database: true
 database:
-  driver: "sqlite3"
-  host: ""
-  port: 0
-  user: ""
-  password: ""
-  database: "rental_ads.db"
-  sslmode: ""
+  driver: "postgres"
+  host: "postgres"
+  port: 5432
+  user: "rental_parser"
+  password: "secure_password_123"
+  database: "rental_ads_db"
+  sslmode: "disable" # для локальной разработки; используйте "require" в продакшене
 
 # Настройки API сервера
 api_server:
