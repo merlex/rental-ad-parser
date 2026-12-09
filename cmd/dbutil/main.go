@@ -10,6 +10,8 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/storage"
 )
 
+// main is the entry point for the database utility.
+// It provides command-line actions to interact with the database.
 func main() {
 	var (
 		configPath = flag.String("config", "config.yaml", "Path to config file")
@@ -65,6 +67,7 @@ func main() {
 	}
 }
 
+// listAds lists all ads in the database.
 func listAds(db storage.Database) {
 	ads, err := db.GetAllAds()
 	if err != nil {
@@ -87,6 +90,7 @@ func listAds(db storage.Database) {
 	}
 }
 
+// showStats displays statistics about the ads in the database.
 func showStats(db storage.Database) {
 	ads, err := db.GetAllAds()
 	if err != nil {
@@ -129,7 +133,6 @@ func showStats(db storage.Database) {
 			maxSquare = ad.Square
 		}
 
-		// Распределение по ценовым диапазонам
 		switch {
 		case ad.Price <= 500:
 			priceRanges["0-500"]++
@@ -169,6 +172,7 @@ func showStats(db storage.Database) {
 	}
 }
 
+// exportToCSV exports all ads from the database to a CSV file.
 func exportToCSV(db storage.Database, filename string) {
 	ads, err := db.GetAllAds()
 	if err != nil {
@@ -188,6 +192,7 @@ func exportToCSV(db storage.Database, filename string) {
 	fmt.Printf("Successfully exported %d ads to %s\n", len(ads), filename)
 }
 
+// clearDatabase clears all ads from the database after confirmation.
 func clearDatabase(db storage.Database) {
 	fmt.Print("Are you sure you want to clear all ads from the database? (y/N): ")
 	var response string
@@ -198,8 +203,6 @@ func clearDatabase(db storage.Database) {
 		return
 	}
 
-	// Поскольку в интерфейсе нет метода Clear, получим все объявления и удалим их
-	// В реальной реализации лучше добавить метод Clear в интерфейс Database
 	err := db.Clear()
 	if err != nil {
 		log.Fatalf("Failed to clear ads: %v", err)

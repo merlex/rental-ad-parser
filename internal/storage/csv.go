@@ -8,7 +8,14 @@ import (
 	"github.com/merlex/rental-ad-parser/internal/model"
 )
 
-// WriteAdsToCSV записывает объявления в CSV-файл
+// WriteAdsToCSV writes a slice of ads to a CSV file.
+//
+// Parameters:
+//   - filename: The name of the CSV file to create.
+//   - ads: A slice of model.Ad to write to the file.
+//
+// Returns:
+//   - An error if the file cannot be created or written to.
 func WriteAdsToCSV(filename string, ads []model.Ad) error {
 	f, err := os.Create(filename)
 	if err != nil {

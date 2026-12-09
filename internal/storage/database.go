@@ -16,10 +16,11 @@ import (
 
 // Errors
 var (
+	// ErrNotFound is returned when a record is not found in the database.
 	ErrNotFound = errors.New("not found")
 )
 
-// Database интерфейс для работы с базой данных
+// Database defines the interface for database operations.
 type Database interface {
 	SaveAds(ads []model.Ad) error
 	GetAdByLink(link string) (*model.Ad, error)
@@ -33,17 +34,25 @@ type Database interface {
 	Close() error
 }
 
-// PostgreSQLDB реализация для PostgreSQL
+// PostgreSQLDB is the implementation of the Database interface for PostgreSQL.
 type PostgreSQLDB struct {
 	db *sql.DB
 }
 
-// SQLiteDB реализация для SQLite
+// SQLiteDB is the implementation of the Database interface for SQLite.
 type SQLiteDB struct {
 	db *sql.DB
 }
 
-// NewDatabase создает новое подключение к базе данных
+// NewDatabase creates a new database connection based on the provided configuration.
+// It supports "postgres" and "sqlite3" drivers.
+//
+// Parameters:
+//   - config: The database configuration.
+//
+// Returns:
+//   - A Database interface implementation.
+//   - An error if the driver is unsupported or the connection fails.
 func NewDatabase(config dbconfig.DBConfig) (Database, error) {
 	switch config.Driver {
 	case "postgres":
@@ -55,7 +64,14 @@ func NewDatabase(config dbconfig.DBConfig) (Database, error) {
 	}
 }
 
-// NewPostgreSQLDB создает подключение к PostgreSQL
+// NewPostgreSQLDB creates a new PostgreSQL database connection.
+//
+// Parameters:
+//   - config: The PostgreSQL database configuration.
+//
+// Returns:
+//   - A pointer to a PostgreSQLDB instance.
+//   - An error if the connection fails.
 func NewPostgreSQLDB(config dbconfig.DBConfig) (*PostgreSQLDB, error) {
 	dsn := fmt.Sprintf("host=%s port=%d user=%s password=%s dbname=%s sslmode=%s",
 		config.Host, config.Port, config.User, config.Password, config.Database, config.SSLMode)
@@ -77,7 +93,14 @@ func NewPostgreSQLDB(config dbconfig.DBConfig) (*PostgreSQLDB, error) {
 	return pgDB, nil
 }
 
-// NewSQLiteDB создает подключение к SQLite
+// NewSQLiteDB creates a new SQLite database connection.
+//
+// Parameters:
+//   - config: The SQLite database configuration.
+//
+// Returns:
+//   - A pointer to a SQLiteDB instance.
+//   - An error if the connection fails.
 func NewSQLiteDB(config dbconfig.DBConfig) (*SQLiteDB, error) {
 	db, err := sql.Open("sqlite3", config.Database)
 	if err != nil {
@@ -96,7 +119,7 @@ func NewSQLiteDB(config dbconfig.DBConfig) (*SQLiteDB, error) {
 	return sqliteDB, nil
 }
 
-// createTable создает таблицу для PostgreSQL
+// createTable creates the rental_ads table for PostgreSQL if it doesn't exist.
 func (p *PostgreSQLDB) createTable() error {
 	query := `
 	CREATE TABLE IF NOT EXISTS rental_ads (
@@ -116,7 +139,7 @@ func (p *PostgreSQLDB) createTable() error {
 	return err
 }
 
-// createTable создает таблицу для SQLite
+// createTable creates the rental_ads table for SQLite if it doesn't exist.
 func (s *SQLiteDB) createTable() error {
 	query := `
 	CREATE TABLE IF NOT EXISTS rental_ads (
@@ -136,17 +159,26 @@ func (s *SQLiteDB) createTable() error {
 	return err
 }
 
+// Clear removes all records from the rental_ads table for PostgreSQL.
 func (s *PostgreSQLDB) Clear() error {
-	_, err := s.db.Exec("DELETE FROM rental_ads") // Замените ads на имя вашей таблицы
+	_, err := s.db.Exec("DELETE FROM rental_ads")
 	return err
 }
 
+// Clear removes all records from the rental_ads table for SQLite.
 func (s *SQLiteDB) Clear() error {
-	_, err := s.db.Exec("DELETE FROM rental_ads") // Замените ads на имя вашей таблицы
+	_, err := s.db.Exec("DELETE FROM rental_ads")
 	return err
 }
 
-// SaveAds сохраняет объявления в PostgreSQL
+// SaveAds saves a slice of ads to the PostgreSQL database.
+// It uses ON CONFLICT to update existing ads.
+//
+// Parameters:
+//   - ads: A slice of model.Ad to save.
+//
+// Returns:
+//   - An error if the transaction fails.
 func (p *PostgreSQLDB) SaveAds(ads []model.Ad) error {
 	tx, err := p.db.Begin()
 	if err != nil {
@@ -181,7 +213,14 @@ func (p *PostgreSQLDB) SaveAds(ads []model.Ad) error {
 	return tx.Commit()
 }
 
-// SaveAds сохраняет объявления в SQLite
+// SaveAds saves a slice of ads to the SQLite database.
+// It uses INSERT OR REPLACE to update existing ads.
+//
+// Parameters:
+//   - ads: A slice of model.Ad to save.
+//
+// Returns:
+//   - An error if the transaction fails.
 func (s *SQLiteDB) SaveAds(ads []model.Ad) error {
 	tx, err := s.db.Begin()
 	if err != nil {
@@ -208,7 +247,14 @@ func (s *SQLiteDB) SaveAds(ads []model.Ad) error {
 	return tx.Commit()
 }
 
-// GetAdByLink получает объявление по ссылке из PostgreSQL
+// GetAdByLink retrieves an ad by its link from the PostgreSQL database.
+//
+// Parameters:
+//   - link: The link of the ad to retrieve.
+//
+// Returns:
+//   - A pointer to the model.Ad if found, otherwise nil.
+//   - An error if the query fails.
 func (p *PostgreSQLDB) GetAdByLink(link string) (*model.Ad, error) {
 	var ad model.Ad
 	query := `SELECT link, title, address, price, square, floor, updated FROM rental_ads WHERE link = $1`
@@ -224,7 +270,14 @@ func (p *PostgreSQLDB) GetAdByLink(link string) (*model.Ad, error) {
 	return &ad, nil
 }
 
-// GetAdByLink получает объявление по ссылке из SQLite
+// GetAdByLink retrieves an ad by its link from the SQLite database.
+//
+// Parameters:
+//   - link: The link of the ad to retrieve.
+//
+// Returns:
+//   - A pointer to the model.Ad if found, otherwise nil.
+//   - An error if the query fails.
 func (s *SQLiteDB) GetAdByLink(link string) (*model.Ad, error) {
 	var ad model.Ad
 	query := `SELECT link, title, address, price, square, floor, updated FROM rental_ads WHERE link = ?`
@@ -240,7 +293,11 @@ func (s *SQLiteDB) GetAdByLink(link string) (*model.Ad, error) {
 	return &ad, nil
 }
 
-// GetAllAds получает все объявления из PostgreSQL
+// GetAllAds retrieves all ads from the PostgreSQL database.
+//
+// Returns:
+//   - A slice of model.Ad.
+//   - An error if the query fails.
 func (p *PostgreSQLDB) GetAllAds() ([]model.Ad, error) {
 	query := `SELECT link, title, address, price, square, floor, updated FROM rental_ads ORDER BY created_at DESC`
 
@@ -263,7 +320,11 @@ func (p *PostgreSQLDB) GetAllAds() ([]model.Ad, error) {
 	return ads, rows.Err()
 }
 
-// GetAllAds получает все объявления из SQLite
+// GetAllAds retrieves all ads from the SQLite database.
+//
+// Returns:
+//   - A slice of model.Ad.
+//   - An error if the query fails.
 func (s *SQLiteDB) GetAllAds() ([]model.Ad, error) {
 	query := `SELECT link, title, address, price, square, floor, updated FROM rental_ads ORDER BY created_at DESC`
 
@@ -286,26 +347,33 @@ func (s *SQLiteDB) GetAllAds() ([]model.Ad, error) {
 	return ads, rows.Err()
 }
 
-// Close закрывает соединение с PostgreSQL
+// Close closes the PostgreSQL database connection.
 func (p *PostgreSQLDB) Close() error {
 	return p.db.Close()
 }
 
-// Close закрывает соединение с SQLite
+// Close closes the SQLite database connection.
 func (s *SQLiteDB) Close() error {
 	return s.db.Close()
 }
 
-// GetAdsWithFilters получает объявления с фильтрацией и пагинацией из PostgreSQL
+// GetAdsWithFilters retrieves ads from PostgreSQL with filtering and pagination.
+//
+// Parameters:
+//   - filters: The filter parameters.
+//   - pagination: The pagination parameters.
+//
+// Returns:
+//   - A slice of types.AdResponse.
+//   - The total number of ads matching the filters.
+//   - An error if the query fails.
 func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
-	// Строим базовый запрос
 	baseQuery := `
 		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
 		FROM rental_ads`
 
 	countQuery := `SELECT COUNT(*) FROM rental_ads`
 
-	// Строим WHERE условия
 	whereConditions, args := p.buildWhereConditions(filters)
 	if len(whereConditions) > 0 {
 		whereClause := " WHERE " + strings.Join(whereConditions, " AND ")
@@ -313,7 +381,6 @@ func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination 
 		countQuery += whereClause
 	}
 
-	// Добавляем сортировку
 	orderBy := " ORDER BY "
 	if filters.SortBy != nil {
 		orderBy += *filters.SortBy
@@ -329,18 +396,15 @@ func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination 
 
 	baseQuery += orderBy
 
-	// Добавляем LIMIT и OFFSET
 	types.CalculateOffset(&pagination)
 	baseQuery += fmt.Sprintf(" LIMIT %d OFFSET %d", pagination.PageSize, pagination.Offset)
 
-	// Получаем общее количество записей
 	var totalCount int64
 	err := p.db.QueryRow(countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
 
-	// Выполняем основной запрос
 	rows, err := p.db.Query(baseQuery, args...)
 	if err != nil {
 		return nil, 0, err
@@ -359,7 +423,6 @@ func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination 
 			return nil, 0, err
 		}
 
-		// Вычисляем цену за квадратный метр
 		if ad.Square > 0 {
 			pricePerSquare := float64(ad.Price) / float64(ad.Square)
 			ad.PricePerSquare = &pricePerSquare
@@ -371,16 +434,23 @@ func (p *PostgreSQLDB) GetAdsWithFilters(filters types.FilterParams, pagination 
 	return ads, totalCount, rows.Err()
 }
 
-// GetAdsWithFilters получает объявления с фильтрацией и пагинацией из SQLite
+// GetAdsWithFilters retrieves ads from SQLite with filtering and pagination.
+//
+// Parameters:
+//   - filters: The filter parameters.
+//   - pagination: The pagination parameters.
+//
+// Returns:
+//   - A slice of types.AdResponse.
+//   - The total number of ads matching the filters.
+//   - An error if the query fails.
 func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
-	// Строим базовый запрос
 	baseQuery := `
 		SELECT id, link, title, address, price, square, floor, updated, created_at, updated_at
 		FROM rental_ads`
 
 	countQuery := `SELECT COUNT(*) FROM rental_ads`
 
-	// Строим WHERE условия
 	whereConditions, args := s.buildWhereConditions(filters)
 	if len(whereConditions) > 0 {
 		whereClause := " WHERE " + strings.Join(whereConditions, " AND ")
@@ -388,7 +458,6 @@ func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination type
 		countQuery += whereClause
 	}
 
-	// Добавляем сортировку
 	orderBy := " ORDER BY "
 	if filters.SortBy != nil {
 		orderBy += *filters.SortBy
@@ -404,18 +473,15 @@ func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination type
 
 	baseQuery += orderBy
 
-	// Добавляем LIMIT и OFFSET
 	types.CalculateOffset(&pagination)
 	baseQuery += fmt.Sprintf(" LIMIT %d OFFSET %d", pagination.PageSize, pagination.Offset)
 
-	// Получаем общее количество записей
 	var totalCount int64
 	err := s.db.QueryRow(countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, err
 	}
 
-	// Выполняем основной запрос
 	rows, err := s.db.Query(baseQuery, args...)
 	if err != nil {
 		return nil, 0, err
@@ -434,7 +500,6 @@ func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination type
 			return nil, 0, err
 		}
 
-		// Вычисляем цену за квадратный метр
 		if ad.Square > 0 {
 			pricePerSquare := float64(ad.Price) / float64(ad.Square)
 			ad.PricePerSquare = &pricePerSquare
@@ -446,7 +511,7 @@ func (s *SQLiteDB) GetAdsWithFilters(filters types.FilterParams, pagination type
 	return ads, totalCount, rows.Err()
 }
 
-// buildWhereConditions строит WHERE условия для PostgreSQL
+// buildWhereConditions builds the WHERE clause for PostgreSQL queries.
 func (p *PostgreSQLDB) buildWhereConditions(filters types.FilterParams) ([]string, []interface{}) {
 	var conditions []string
 	var args []interface{}
@@ -516,7 +581,7 @@ func (p *PostgreSQLDB) buildWhereConditions(filters types.FilterParams) ([]strin
 	return conditions, args
 }
 
-// buildWhereConditions строит WHERE условия для SQLite
+// buildWhereConditions builds the WHERE clause for SQLite queries.
 func (s *SQLiteDB) buildWhereConditions(filters types.FilterParams) ([]string, []interface{}) {
 	var conditions []string
 	var args []interface{}
@@ -575,11 +640,14 @@ func (s *SQLiteDB) buildWhereConditions(filters types.FilterParams) ([]string, [
 	return conditions, args
 }
 
-// GetStats получает статистику для PostgreSQL
+// GetStats retrieves statistics from the PostgreSQL database.
+//
+// Returns:
+//   - A pointer to a types.StatsResponse.
+//   - An error if the query fails.
 func (p *PostgreSQLDB) GetStats() (*types.StatsResponse, error) {
 	stats := &types.StatsResponse{}
 
-	// Основная статистика
 	query := `
 		SELECT
 			COUNT(*) as total_ads,
@@ -600,7 +668,6 @@ func (p *PostgreSQLDB) GetStats() (*types.StatsResponse, error) {
 		return nil, err
 	}
 
-	// Распределение по ценам
 	stats.PriceDistribution = make(map[string]int)
 	priceRanges := []struct {
 		label string
@@ -623,7 +690,6 @@ func (p *PostgreSQLDB) GetStats() (*types.StatsResponse, error) {
 		}
 	}
 
-	// Активность по дням (последние 30 дней)
 	activityQuery := `
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM rental_ads
@@ -646,11 +712,14 @@ func (p *PostgreSQLDB) GetStats() (*types.StatsResponse, error) {
 	return stats, nil
 }
 
-// GetStats получает статистику для SQLite
+// GetStats retrieves statistics from the SQLite database.
+//
+// Returns:
+//   - A pointer to a types.StatsResponse.
+//   - An error if the query fails.
 func (s *SQLiteDB) GetStats() (*types.StatsResponse, error) {
 	stats := &types.StatsResponse{}
 
-	// Основная статистика
 	query := `
 		SELECT
 			COUNT(*) as total_ads,
@@ -671,7 +740,6 @@ func (s *SQLiteDB) GetStats() (*types.StatsResponse, error) {
 		return nil, err
 	}
 
-	// Распределение по ценам
 	stats.PriceDistribution = make(map[string]int)
 	priceRanges := []struct {
 		label string
@@ -694,7 +762,6 @@ func (s *SQLiteDB) GetStats() (*types.StatsResponse, error) {
 		}
 	}
 
-	// Активность по дням (последние 30 дней)
 	activityQuery := `
 		SELECT DATE(created_at) as date, COUNT(*) as count
 		FROM rental_ads
@@ -717,9 +784,18 @@ func (s *SQLiteDB) GetStats() (*types.StatsResponse, error) {
 	return stats, nil
 }
 
-// SearchAds выполняет поиск объявлений для PostgreSQL
+// SearchAds performs a search for ads in the PostgreSQL database.
+//
+// Parameters:
+//   - query: The search query.
+//   - filters: The filter parameters.
+//   - pagination: The pagination parameters.
+//
+// Returns:
+//   - A slice of types.AdResponse.
+//   - The total number of ads matching the search.
+//   - An error if the query fails.
 func (p *PostgreSQLDB) SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
-	// Добавляем поисковую строку к фильтрам
 	if query != "" {
 		filters.Search = &query
 	}
@@ -727,9 +803,18 @@ func (p *PostgreSQLDB) SearchAds(query string, filters types.FilterParams, pagin
 	return p.GetAdsWithFilters(filters, pagination)
 }
 
-// SearchAds выполняет поиск объявлений для SQLite
+// SearchAds performs a search for ads in the SQLite database.
+//
+// Parameters:
+//   - query: The search query.
+//   - filters: The filter parameters.
+//   - pagination: The pagination parameters.
+//
+// Returns:
+//   - A slice of types.AdResponse.
+//   - The total number of ads matching the search.
+//   - An error if the query fails.
 func (s *SQLiteDB) SearchAds(query string, filters types.FilterParams, pagination types.PaginationParams) ([]types.AdResponse, int64, error) {
-	// Добавляем поисковую строку к фильтрам
 	if query != "" {
 		filters.Search = &query
 	}

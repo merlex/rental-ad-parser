@@ -7,9 +7,8 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Config описывает параметры запуска парсера
-// Может быть расширен по мере необходимости
-
+// Config describes the startup parameters for the parser.
+// It can be extended as needed.
 type Config struct {
 	Urls           []string          `yaml:"urls"`
 	Pages          int               `yaml:"pages"`
@@ -29,7 +28,7 @@ type TelegramConfig struct {
 	ChannelID string `yaml:"channel_id"`
 }
 
-// APIServerConfig конфигурация API сервера
+// APIServerConfig holds the configuration for the API server.
 type APIServerConfig struct {
 	Enabled   bool       `yaml:"enabled"`
 	Host      string     `yaml:"host"`
@@ -39,14 +38,21 @@ type APIServerConfig struct {
 	CORS      CORSConfig `yaml:"cors"`
 }
 
-// CORSConfig настройки CORS
+// CORSConfig holds the settings for CORS (Cross-Origin Resource Sharing).
 type CORSConfig struct {
 	AllowedOrigins []string `yaml:"allowed_origins"`
 	AllowedMethods []string `yaml:"allowed_methods"`
 	AllowedHeaders []string `yaml:"allowed_headers"`
 }
 
-// LoadConfig загружает конфиг из файла или переменных окружения
+// LoadConfig loads the configuration from a YAML file.
+//
+// Parameters:
+//   - path: The path to the configuration file.
+//
+// Returns:
+//   - A pointer to the loaded Config struct.
+//   - An error if the file cannot be opened or decoded.
 func LoadConfig(path string) (*Config, error) {
 	f, err := os.Open(path)
 	if err != nil {

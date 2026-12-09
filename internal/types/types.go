@@ -1,13 +1,11 @@
 package types
 
-// Здесь будут общие типы для api и storage
-
 import (
 	"fmt"
 	"time"
 )
 
-// FilterParams параметры фильтрации для API
+// FilterParams defines the filtering parameters for the API.
 type FilterParams struct {
 	MinPrice      *int    `json:"min_price,omitempty"`
 	MaxPrice      *int    `json:"max_price,omitempty"`
@@ -23,12 +21,14 @@ type FilterParams struct {
 	SortOrder     *string `json:"sort_order,omitempty"`
 }
 
+// PaginationParams defines the pagination parameters for the API.
 type PaginationParams struct {
 	Page     int `json:"page"`
 	PageSize int `json:"page_size"`
 	Offset   int `json:"-"`
 }
 
+// AdResponse defines the structure of a single ad in an API response.
 type AdResponse struct {
 	ID             int64     `json:"id"`
 	Link           string    `json:"link"`
@@ -43,6 +43,7 @@ type AdResponse struct {
 	PricePerSquare *float64  `json:"price_per_square,omitempty"`
 }
 
+// PaginatedResponse defines the structure of a paginated API response.
 type PaginatedResponse struct {
 	Data       []AdResponse   `json:"data"`
 	Pagination PaginationInfo `json:"pagination"`
@@ -50,6 +51,7 @@ type PaginatedResponse struct {
 	Stats      *ResponseStats `json:"stats,omitempty"`
 }
 
+// PaginationInfo defines the structure of pagination details in an API response.
 type PaginationInfo struct {
 	Page         int   `json:"page"`
 	PageSize     int   `json:"page_size"`
@@ -61,6 +63,7 @@ type PaginationInfo struct {
 	PreviousPage *int  `json:"previous_page,omitempty"`
 }
 
+// ResponseStats defines the structure of statistics in an API response.
 type ResponseStats struct {
 	Count                 int     `json:"count"`
 	AveragePrice          float64 `json:"average_price"`
@@ -72,18 +75,21 @@ type ResponseStats struct {
 	AveragePricePerSquare float64 `json:"average_price_per_square"`
 }
 
+// ErrorResponse defines the structure of an error response.
 type ErrorResponse struct {
 	Error   string `json:"error"`
 	Message string `json:"message,omitempty"`
 	Code    int    `json:"code,omitempty"`
 }
 
+// SuccessResponse defines the structure of a success response.
 type SuccessResponse struct {
 	Success bool        `json:"success"`
 	Message string      `json:"message,omitempty"`
 	Data    interface{} `json:"data,omitempty"`
 }
 
+// StatsResponse defines the structure of the database statistics response.
 type StatsResponse struct {
 	TotalAds              int64          `json:"total_ads"`
 	AveragePrice          float64        `json:"average_price"`
@@ -99,18 +105,20 @@ type StatsResponse struct {
 	RecentActivity        []DailyStats   `json:"recent_activity"`
 }
 
+// DailyStats defines the structure for daily activity statistics.
 type DailyStats struct {
 	Date  string `json:"date"`
 	Count int    `json:"count"`
 }
 
+// SearchRequest defines the structure of a search request.
 type SearchRequest struct {
 	Query      string           `json:"query"`
 	Filters    FilterParams     `json:"filters"`
 	Pagination PaginationParams `json:"pagination"`
 }
 
-// CalculateOffset вычисляет offset для SQL запроса
+// CalculateOffset calculates the offset for an SQL query.
 func CalculateOffset(p *PaginationParams) {
 	if p.Page < 1 {
 		p.Page = 1
@@ -121,7 +129,7 @@ func CalculateOffset(p *PaginationParams) {
 	p.Offset = (p.Page - 1) * p.PageSize
 }
 
-// CalculateOffset вычисляет offset для SQL запроса
+// CalculateOffset calculates the offset for an SQL query.
 func (p *PaginationParams) CalculateOffset() {
 	if p.Page < 1 {
 		p.Page = 1
@@ -136,24 +144,20 @@ func (p *PaginationParams) CalculateOffset() {
 	p.Offset = (p.Page - 1) * p.PageSize
 }
 
-// Validate проверяет корректность параметров фильтрации
+// Validate checks the correctness of the filter parameters.
 func (f *FilterParams) Validate() error {
-	// Проверка диапазонов цен
 	if f.MinPrice != nil && f.MaxPrice != nil && *f.MinPrice > *f.MaxPrice {
 		return fmt.Errorf("min_price cannot be greater than max_price")
 	}
 
-	// Проверка диапазонов площади
 	if f.MinSquare != nil && f.MaxSquare != nil && *f.MinSquare > *f.MaxSquare {
 		return fmt.Errorf("min_square cannot be greater than max_square")
 	}
 
-	// Проверка диапазонов этажей
 	if f.MinFloor != nil && f.MaxFloor != nil && *f.MinFloor > *f.MaxFloor {
 		return fmt.Errorf("min_floor cannot be greater than max_floor")
 	}
 
-	// Проверка сортировки
 	if f.SortBy != nil {
 		validSortFields := map[string]bool{
 			"price":      true,
@@ -177,7 +181,7 @@ func (f *FilterParams) Validate() error {
 	return nil
 }
 
-// Validate проверяет корректность параметров фильтрации
+// ValidateFilterParams checks the correctness of the filter parameters.
 func ValidateFilterParams(f *FilterParams) error {
 	if f.MinPrice != nil && f.MaxPrice != nil && *f.MinPrice > *f.MaxPrice {
 		return fmt.Errorf("min_price cannot be greater than max_price")
